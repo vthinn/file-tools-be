@@ -1,0 +1,134 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    networks: [jobs]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  word-worker:
+    build:
+      context: .
+      target: worker
+    environment: &job-env
+      REDIS_URL: redis://redis:6379
+      WORD_JOB_DIR: /data/jobs
+      JOB_TTL_SECONDS: ${JOB_TTL_SECONDS:-3600}
+      JOB_SWEEP_SECONDS: ${JOB_SWEEP_SECONDS:-60}
+    volumes:
+      - word-data:/data/jobs
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 96
+  media-worker:
+    build:
+      context: .
+      target: media-worker
+    environment:
+      <<: *job-env
+      MEDIA_JOB_DIR: /data/media
+    volumes:
+      - media-data:/data/media
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    stop_grace_period: 10s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1024m
+    cpus: 2
+    pids_limit: 96
+  pdf-worker:
+    build:
+      context: .
+      target: ${PDF_WORKER_TARGET:-pdf-worker}
+    environment:
+      <<: *job-env
+      PDF_JOB_DIR: /data/pdf
+      PDF_KEY_DIR: /data/pdf-key
+      TMPDIR: /run/pdf-tmp
+      PDF_STRONG_COMPRESSION: ${PDF_STRONG_COMPRESSION:-0}
+    volumes:
+      - pdf-data:/data/pdf
+      - pdf-key:/data/pdf-key
+    tmpfs:
+      - /run/pdf-tmp:uid=1000,gid=1000,mode=0700,size=2m
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    stop_grace_period: 65s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 96
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      <<: *job-env
+      MEDIA_JOB_DIR: /data/media
+      PDF_JOB_DIR: /data/pdf
+      PDF_KEY_DIR: /data/pdf-key
+      PDF_STRONG_COMPRESSION: ${PDF_STRONG_COMPRESSION:-0}
+      BETA_INVITES_REQUIRED: ${BETA_INVITES_REQUIRED:-0}
+    volumes:
+      - word-data:/data/jobs
+      - media-data:/data/media
+      - pdf-data:/data/pdf
+      - pdf-key:/data/pdf-key
+    networks: [jobs, web]
+    depends_on:
+      redis: {condition: service_healthy}
+      word-worker: {condition: service_started}
+      media-worker: {condition: service_started}
+      pdf-worker: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  frontend:
+    image: ${FRONTEND_IMAGE:-file-tools-frontend:local}
+    pull_policy: never
+    environment:
+      BACKEND_INTERNAL_ORIGIN: http://api:3000
+      BETA_INVITES_REQUIRED: ${BETA_INVITES_REQUIRED:-0}
+    networks: [web]
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      BETA_SITE: ":8080"
+    ports:
+      - "127.0.0.1:${FILE_TOOLS_PORT:-3000}:8080"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+    depends_on:
+      api: {condition: service_healthy}
+      frontend: {condition: service_started}
+networks:
+  jobs: {internal: true}
+  web: {}
+volumes:
+  redis-data:
+  word-data:
+  media-data:
+  pdf-data:
+  pdf-key:
+  caddy-data:
+  caddy-config:

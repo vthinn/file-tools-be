@@ -1,0 +1,28 @@
+import { ownsJob } from '../../../../features/job-runtime/session';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
+import { downloadFile, json, unavailable } from '../../../../features/job-runtime/http';
+import { jobId } from '../../../../features/job-runtime/queue';
+import { MEDIA_DIR, mediaQueue } from '../../../../features/media/jobs';
+
+export const runtime = 'nodejs';
+
+export async function GET(request: Request) {
+  const id = jobId(request);
+  if (!id) return json({ error: 'Không tìm thấy kết quả.' }, 404);
+  try {
+    const job = await mediaQueue().getJob(id);
+    if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy kết quả.' }, 404);
+    if (Date.now() >= job.data.expiresAt) return json({ error: 'Tệp đã hết hạn.' }, 410);
+    const output = job.returnvalue?.file;
+    const cancelled = await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
+    if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.mp4$/i.test(output) || await job.getState() !== 'completed') {
+      return json({ error: 'Video chưa sẵn sàng để tải.' }, 409);
+    }
+    const name = job.data.options.tool === 'trim' ? 'video-da-cat.mp4' : 'video-da-nen.mp4';
+    return await downloadFile(join(MEDIA_DIR, id, output), name, 'video/mp4');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return json({ error: 'Tệp đã hết hạn.' }, 410);
+    return unavailable();
+  }
+}

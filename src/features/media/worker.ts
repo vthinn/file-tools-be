@@ -1,0 +1,62 @@
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { UnrecoverableError, Worker } from 'bullmq';
+import Redis from 'ioredis';
+import { JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
+import { cleanExpiredJobs } from '../job-runtime/storage';
+import { mediaErrors, MIN_TRIM_SECONDS } from './contract';
+import { checkOutput, encode, inspectInput, MediaInputError, wasCancelled } from './ffmpeg';
+import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE } from './jobs';
+import type { MediaData, MediaResult } from './jobs';
+
+const connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
+const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
+  if (!job.id || !/^[a-f0-9]{64}$/.test(job.id) || Date.now() >= job.data.expiresAt) {
+    throw new UnrecoverableError('Job expired or invalid');
+  }
+  const dir = join(MEDIA_DIR, job.id);
+  const cancel = join(dir, 'cancelled');
+  if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+  const source = join(dir, VIDEO_SOURCE);
+  const { options } = job.data;
+  const attempt = await mkdtemp(join(dir, 'attempt-'));
+  try {
+    const input = await inspectInput(source);
+    const seconds = options.tool === 'trim' ? Math.min(options.end, input.duration) - options.start : input.duration;
+    if (options.tool === 'trim' &&
+        (options.end > input.duration + 1 / input.fps || seconds < MIN_TRIM_SECONDS - 1e-9)) {
+      throw new MediaInputError(mediaErrors.range);
+    }
+    await job.updateProgress(0);
+    const output = join(attempt, 'output.mp4');
+    await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, (value) => {
+      void job.updateProgress(value).catch(() => {});
+    });
+    if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+    await checkOutput(output, seconds, input);
+    const [before, after] = await Promise.all([stat(source), stat(output)]);
+    return { file: `${basename(attempt)}/output.mp4`, inputBytes: before.size, outputBytes: after.size };
+  } catch (error) {
+    await rm(attempt, { recursive: true, force: true });
+    if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+    if (error instanceof MediaInputError) throw new UnrecoverableError(error.message);
+    throw error;
+  }
+}, { connection, concurrency: 1 });
+
+worker.on('ready', () => console.info('Media worker ready'));
+worker.on('error', () => console.error('Media worker queue error'));
+
+function reap() {
+  void cleanExpiredJobs(MEDIA_DIR, VIDEO_SOURCE).catch(() => console.error('Media cleanup failed'));
+}
+reap();
+const timer = setInterval(reap, JOB_SWEEP);
+
+async function stop() {
+  clearInterval(timer);
+  await worker.close();
+  connection.disconnect();
+}
+process.once('SIGTERM', () => void stop());
+process.once('SIGINT', () => void stop());

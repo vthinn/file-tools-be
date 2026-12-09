@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: Xưởng Tệp API
+  version: 1.0.0
+  description: |
+    API cùng tên miền với frontend. Job dùng cookie phiên và mã ngẫu nhiên trong X-Job-Token.
+    Mỗi nhóm cung cấp trạng thái GET và đường dẫn /result. Lỗi trả JSON có trường error.
+    Các quy tắc quota, mã lỗi chi tiết và kiểu dùng trong frontend có ở bộ test và contract TypeScript.
+servers:
+  - url: /
+paths:
+  /api/health:
+    get:
+      summary: Kiểm tra API và Redis
+      responses: { '200': { description: Sẵn sàng }, '503': { description: Redis không khả dụng } }
+  /api/capabilities:
+    get:
+      summary: Tính năng có thể hiện trên giao diện
+      responses:
+        '200':
+          description: Cấu hình công cụ
+          content:
+            application/json:
+              schema: { type: object, required: [pdfStrongCompression], properties: { pdfStrongCompression: { type: boolean } } }
+  /api/session:
+    get:
+      summary: Kiểm tra cookie phiên hiện có
+      security: [{ Cookie: [] }]
+      responses: { '200': { description: Phiên hợp lệ }, '401': { description: Phiên thiếu hoặc không hợp lệ }, '503': { description: Dịch vụ không khả dụng } }
+    post:
+      summary: Mở phiên local hoặc xác minh phiên beta
+      responses: { '200': { description: Phiên sẵn sàng }, '401': { description: Cần mã mời } }
+  /api/invite:
+    post:
+      summary: Đổi mã mời để nhận cookie phiên
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string, maxLength: 128 }
+      responses: { '200': { description: Phiên beta sẵn sàng }, '403': { description: Mã không hợp lệ }, '429': { description: Vượt giới hạn thử } }
+  /api/word:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: &status
+      summary: Đọc trạng thái job
+      security: [{ Cookie: [] }]
+      responses: { '200': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền } }
+    post:
+      summary: Gửi DOCX dạng nhị phân tối đa 20 MB
+      security: [{ Cookie: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: &upload
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { description: Yêu cầu không hợp lệ }
+        '401': { description: Phiên không hợp lệ }
+        '409': { description: Mã job xung đột }
+        '413': { description: Vượt giới hạn byte }
+        '422': { description: Tệp không hợp lệ }
+        '429': { description: Vượt quota }
+  /api/office:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: *status
+    post:
+      summary: Gửi PPTX hoặc XLSX dạng nhị phân tối đa 20 MB
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: format, required: true, schema: { enum: [pptx, xlsx] } }
+        - { in: query, name: sheets, description: Chỉ số sheet từ 1 phân cách bằng dấu phẩy, schema: { type: string } }
+        - { in: query, name: fit-width, schema: { enum: ['1'] } }
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+  /api/pdf:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: *status
+    post:
+      summary: Nén, bảo vệ hoặc mở khóa PDF tối đa 30 MB
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: operation, required: true, schema: { enum: [compress, protect, unlock] } }
+        - { in: query, name: preset, schema: { enum: [quality, strong], default: quality }, description: Chỉ áp dụng cho compress }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, password]
+              properties:
+                file: { type: string, format: binary }
+                password: { type: string, format: password, description: Tối đa 127 byte UTF-8 }
+      responses: *upload
+  /api/video:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: *status
+    post:
+      summary: Gửi MP4 để cắt hoặc nén
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress] } }
+        - { in: query, name: start, schema: { type: number } }
+        - { in: query, name: end, schema: { type: number } }
+        - { in: query, name: preset, schema: { enum: [quality, small] } }
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+    delete:
+      summary: Hủy job video
+      security: [{ Cookie: [] }]
+      responses: { '200': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền } }
+  /api/word/result: &download
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get:
+      summary: Tải kết quả job
+      security: [{ Cookie: [] }]
+      responses:
+        '200': { description: Tệp kết quả đính kèm }
+        '404': { description: Job không tồn tại hoặc phiên không có quyền }
+        '409': { description: Chưa có kết quả }
+        '410': { description: Job hết hạn }
+  /api/office/result: *download
+  /api/video/result: *download
+  /api/pdf/result: *download
+components:
+  securitySchemes:
+    Cookie: { type: apiKey, in: cookie, name: xuong_tep_session }
+  parameters:
+    JobToken: { name: X-Job-Token, in: header, required: true, schema: { type: string, pattern: '^[a-f0-9]{64}$' } }
+  requestBodies:
+    Binary:
+      required: true
+      content:
+        application/octet-stream:
+          schema: { type: string, format: binary }
+  responses:
+    Accepted:
+      description: Đã nhận job
+      content:
+        application/json:
+          schema: { type: object, required: [expiresAt], properties: { expiresAt: { type: integer } } }
+    Status:
+      description: Trạng thái và thời hạn theo mili giây Unix
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [state, expiresAt]
+            properties:
+              state: { enum: [queued, running, ready, failed, expired, cancelled] }
+              expiresAt: { type: integer }
+              result: { type: object }
+              error: { type: string }

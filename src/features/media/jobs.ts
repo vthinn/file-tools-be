@@ -1,0 +1,16 @@
+import { resolve } from 'node:path';
+import type { Queue } from 'bullmq';
+import { createJobQueue } from '../job-runtime/queue';
+import type { VideoOptions } from './contract';
+
+export const MEDIA_QUEUE = 'video-mp4';
+export const MEDIA_DIR = resolve(process.env.MEDIA_JOB_DIR ?? '.media-jobs');
+export const VIDEO_SOURCE = 'input/source.mp4';
+
+export type MediaData = { session?: string; expiresAt: number; options: VideoOptions };
+export type MediaResult = { file: string; inputBytes: number; outputBytes: number };
+
+export function mediaQueue() {
+  const state = globalThis as typeof globalThis & { mediaQueue?: Queue<MediaData, MediaResult> };
+  return state.mediaQueue ??= createJobQueue<MediaData, MediaResult>(MEDIA_QUEUE);
+}

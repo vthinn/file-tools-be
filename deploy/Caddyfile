@@ -1,0 +1,26 @@
+{
+	servers {
+		timeouts {
+			read_header 15s
+			read_body 5m
+		}
+	}
+}
+
+{$BETA_SITE} {
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+	}
+
+	request_body {
+		max_size 250MB
+	}
+
+	@api path /api /api/*
+	reverse_proxy @api api:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+	reverse_proxy frontend:3000
+}

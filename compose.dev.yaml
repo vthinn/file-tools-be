@@ -1,0 +1,4 @@
+services:
+  api:
+    ports:
+      - "127.0.0.1:${FILE_TOOLS_API_PORT:-3179}:3000"

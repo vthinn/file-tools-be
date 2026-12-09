@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+.word-jobs
+.git
+*.tsbuildinfo
+.env*
+
+.media-jobs
+
+public/pdfjs
+
+.pdf-jobs
+.pdf-job-key
+
+__pycache__/
+*.pyc

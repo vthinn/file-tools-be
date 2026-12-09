@@ -1,0 +1,31 @@
+services:
+  redis:
+    restart: unless-stopped
+    mem_limit: 256m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "160mb", "--maxmemory-policy", "noeviction"]
+  word-worker:
+    restart: unless-stopped
+  media-worker:
+    restart: unless-stopped
+  pdf-worker:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      BETA_INVITES_REQUIRED: "1"
+      BETA_SECURE_COOKIE: "1"
+      BETA_TRUST_PROXY: "1"
+  frontend:
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      BETA_INVITES_REQUIRED: "1"
+  caddy:
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      BETA_SITE: ${BETA_DOMAIN:?Set BETA_DOMAIN in the VPS env file}
+    ports: !override
+      - "80:80"
+      - "443:443"

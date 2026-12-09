@@ -1,0 +1,52 @@
+import { ownsJob } from '../../../features/job-runtime/session';
+import { access, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { json, unavailable } from '../../../features/job-runtime/http';
+import { jobId, jobState } from '../../../features/job-runtime/queue';
+import { mediaErrors } from '../../../features/media/contract';
+import type { VideoStatus } from '../../../features/media/contract';
+import { MEDIA_DIR, mediaQueue } from '../../../features/media/jobs';
+import { createMediaJob } from '../../../features/media/upload';
+
+export const runtime = 'nodejs';
+export const POST = createMediaJob;
+
+export async function GET(request: Request) {
+  const id = jobId(request);
+  if (!id) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+  try {
+    const job = await mediaQueue().getJob(id);
+    if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+    const current = jobState(job.data.expiresAt, await job.getState());
+    const cancelled = current !== 'expired' &&
+      await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
+    const state = cancelled ? 'cancelled' : current;
+    const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
+    if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
+    if (state === 'failed') {
+      status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? mediaErrors.output;
+    }
+    if (state === 'ready' && job.returnvalue) {
+      const { inputBytes, outputBytes } = job.returnvalue;
+      status.result = { inputBytes, outputBytes };
+    }
+    return json(status);
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function DELETE(request: Request) {
+  const id = jobId(request);
+  if (!id) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+  try {
+    const job = await mediaQueue().getJob(id);
+    if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+    const state = jobState(job.data.expiresAt, await job.getState());
+    if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.' }, 409);
+    await writeFile(join(MEDIA_DIR, id, 'cancelled'), '', { mode: 0o600 });
+    return json({ state: 'cancelled', expiresAt: job.data.expiresAt } satisfies VideoStatus, 202);
+  } catch {
+    return unavailable();
+  }
+}
