@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
     if (state === 'failed') {
       status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? (job.data.options.tool === 'merge' && (job.failedReason.startsWith('Clip ') || job.failedReason === 'Tổng thời lượng ghép vượt quá 10 phút.')
-        ? job.failedReason : mediaErrors.output);
+        ? job.failedReason : job.data.options.tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output);
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;

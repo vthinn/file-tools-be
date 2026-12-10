@@ -5,7 +5,7 @@ import Redis from 'ioredis';
 import { JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
 import { cleanExpiredJobs } from '../job-runtime/storage';
 import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
-import { checkOutput, encode, encodeTarget, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
+import { checkOutput, encode, encodeTarget, extractAudio, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
 import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
 import type { MediaData, MediaResult } from './jobs';
 
@@ -25,7 +25,8 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   const source = join(dir, VIDEO_SOURCE);
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
-    const output = join(attempt, 'output.mp4');
+    const filename = options.tool === 'extract-audio' ? `output.${options.format}` : 'output.mp4';
+    const output = join(attempt, filename);
     await job.updateProgress(0);
     const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
     let inputHadAudio: boolean | undefined;
@@ -35,6 +36,9 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
       if (!Number.isInteger(count) || count < 2 || count > MAX_MERGE_CLIPS) throw new UnrecoverableError('Invalid clip count');
       sources = Array.from({ length: count }, (_, index) => join(dir, 'input', mergeClipName(index)));
       await mergeVideos(sources, output, cancel, job.data.expiresAt, reportProgress);
+    } else if (options.tool === 'extract-audio') {
+      const input = await inspectInput(source, undefined, true);
+      await extractAudio(source, output, input, options.format, cancel, deadline, reportProgress);
     } else {
       const input = await inspectInput(source, options.tool === 'convert-mp4' ? options.sourceFormat : undefined);
       const seconds = options.tool === 'trim' ? Math.min(options.end, input.duration) - options.start : input.duration;
@@ -53,7 +57,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
     }
     if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
     const [inputs, after] = await Promise.all([Promise.all(sources.map(path => stat(path))), stat(output)]);
-    return { file: `${basename(attempt)}/output.mp4`, inputBytes: inputs.reduce((bytes, item) => bytes + item.size, 0), outputBytes: after.size, ...(inputHadAudio === undefined ? {} : { inputHadAudio }) };
+    return { file: `${basename(attempt)}/${filename}`, inputBytes: inputs.reduce((bytes, item) => bytes + item.size, 0), outputBytes: after.size, ...(inputHadAudio === undefined ? {} : { inputHadAudio }) };
   } catch (error) {
     await rm(attempt, { recursive: true, force: true });
     if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');

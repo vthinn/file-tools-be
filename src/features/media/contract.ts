@@ -52,10 +52,18 @@ function evenOffset(value: number) {
   return Math.round(value / 2) * 2;
 }
 
+export const audioOutputs = {
+  mp3: { filename: 'am-thanh-trich-xuat.mp3', mime: 'audio/mpeg' },
+  wav: { filename: 'am-thanh-trich-xuat.wav', mime: 'audio/wav' },
+} as const;
+
+export type AudioFormat = keyof typeof audioOutputs;
+
 export type VideoOptions =
   | { tool: 'trim'; start: number; end: number }
   | { tool: 'compress'; preset: Preset }
   | TargetCompression
+  | { tool: 'extract-audio'; format: AudioFormat }
   | ReframeOptions
   | { tool: 'merge' }
   | { tool: 'rotate'; degrees: RotationAngle }
@@ -76,6 +84,7 @@ export function validRange(start: number, end: number) {
 }
 
 export const videoTools = {
+  'extract-audio': { title: 'Trích xuất âm thanh', description: 'Tách track âm thanh từ video MP4 và tải dưới dạng MP3 hoặc WAV.' },
   reframe: { title: 'Đổi khung hình', description: 'Chọn khung 16:9, 9:16 hoặc 1:1 cho video MP4.' },
   rotate: { title: 'Xoay Video', description: 'Xoay khung hình MP4 và giữ âm thanh.' },
   mute: { title: 'Tắt tiếng Video', description: 'Xóa các track âm thanh khỏi video MP4.' },
@@ -93,6 +102,9 @@ export const presets = {
 export const mediaErrors = {
   format: 'Không đọc được MP4. Hãy chọn MP4 với video H.264 và âm thanh AAC nếu có.',
   conversionFormat: 'Video hỏng hoặc có định dạng, codec hoặc HDR chưa được hỗ trợ khi chuyển sang MP4.',
+  audioOutput: 'Không thể xuất tệp âm thanh đầy đủ trong giới hạn xử lý.',
+  audioMissing: 'Video này không có track âm thanh.',
+  audioUnsupported: 'Hãy chọn video MP4 có track AAC mono hoặc stereo.',
   target: 'Không thể nén đủ thời lượng trong mức đã chọn. Hãy tăng dung lượng mục tiêu hoặc cắt ngắn video.',
   reframe: 'Tỷ lệ nguồn quá lớn để đổi khung hình an toàn.',
   limits: 'Video cần dài tối đa 10 phút, tối đa 1080p và 60 FPS.',

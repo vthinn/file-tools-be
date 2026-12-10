@@ -10,10 +10,12 @@ Kế hoạch này là đề xuất triển khai và nghiệm thu trên local. M�
 | 2 | Ghép nhiều clip thành một MP4 theo thứ tự đã chọn | VID-03 và VID-04 | Đúng thứ tự hình và tiếng. Hủy hoặc ngắt upload không để lại đầu vào dở dang hay giữ slot. |
 | 3 | Xoay clip bị sai chiều và tải bản video đã bỏ tiếng | VID-05 và VID-06 | Hình đúng chiều trên cả nguồn có metadata xoay. Video tắt tiếng không có track âm thanh. |
 | 4 | Đổi khung 16:9, 9:16, 1:1 với chế độ giữ đủ hình hoặc cắt đầy | VID-07 đến VID-09 | Vùng xem trước khớp với đầu ra. Bộ hồi quy UI và vòng đời job đều đạt trên local. |
+| 5 | Nén MP4 theo dung lượng mục tiêu để gửi tệp hoặc nộp hồ sơ | VID-10 đến VID-12 | MP4 tải được phát đủ thời lượng và có số byte không vượt mục tiêu. Hai preset hiện tại qua hồi quy. |
+| 6 | Trích xuất toàn bộ track âm thanh từ MP4 ra MP3 hoặc WAV | VID-13 đến VID-15 | Đúng định dạng, phát được trên Chrome, tải có quyền và dọn tệp sau TTL. |
 
 MediaKit hiện có **Cắt Video** và **Nén Video** với hai preset Giữ chất lượng và Tệp nhỏ hơn. Đầu vào hiện tại là MP4 có video H.264 và âm thanh AAC nếu có. Một job nhận một tệp, kiểm tra tối đa 250 MB, 10 phút, 1080p và 60 FPS. Worker xuất MP4 và dùng quota, trạng thái, quyền tải, TTL chung. Xem [kiểm tra và xử lý video hiện tại](../src/features/media/ffmpeg.ts) và [worker video](../src/features/media/worker.ts).
 
-Ưu tiên bốn sprint đầu là **MP4 đầu ra cho cả năm thao tác mới**. Xuất MOV/AVI/MKV/WebM, GIF, phụ đề và công cụ âm thanh có backlog riêng ở cuối kế hoạch.
+Ưu tiên bốn sprint đầu là **MP4 đầu ra cho cả năm thao tác mới**. Xem Sprint 5 và 6 ở Mục 14 và backlog còn lại ở Mục 8.
 
 ## 2. Thiết kế dùng chung
 
@@ -172,12 +174,12 @@ Dùng `CHROME_PATH` khi chạy với Chrome cài sẵn thay cho Chromium của P
 
 Mỗi slice lưu mã ca, fixture, lệnh chạy, phiên bản trình duyệt và kết quả đo vào ghi chú QA. Chỉ đánh dấu hoàn thành khi có bài kiểm thử đọc lại tệp tải xuống cho thao tác tương ứng.
 
-## 8. Backlog sau Sprint 4
+## 8. Backlog sau Sprint 6
 
 | Hướng mở rộng | Phạm vi đợt đầu |
 |---|---|
 | Phụ đề | Nhúng cứng SRT/VTT và duyệt dấu tiếng Việt. Sau đó thêm trích track phụ đề dạng chữ sang SRT/VTT. OCR chữ dính sẵn vào hình và tự nhận dạng lời nói cần thiết kế và bộ kiểm thử riêng. |
-| Âm thanh | Trích/cắt MP3 và WAV trước. Tiếp theo là AAC/OGG, âm lượng, thêm/thay tiếng và lọc ồn nhẹ có nghe thử. |
+| Âm thanh | Chọn đoạn để trích, chọn track theo ngôn ngữ, nhận tệp audio độc lập, xuất AAC/OGG, chỉnh âm lượng, thêm/thay tiếng và lọc ồn nhẹ có nghe thử. |
 | Watermark | Ảnh PNG hoặc chữ ở bốn góc, độ mờ, kiểm tra dấu tiếng Việt và đúng vị trí trên cả ba tỷ lệ. |
 | Xuất đa định dạng | Thêm lần lượt WebM, MOV, MKV và AVI theo cặp container/codec đã kiểm thử. Ghi rõ khả năng preview và playback của từng preset. |
 | Tùy chọn nâng cao | Đổi tốc độ, lật, FPS, GIF, lặp và đảo ngược. Đặt giới hạn clip ngắn cho GIF/đảo ngược sau benchmark RAM và dung lượng. |
@@ -397,7 +399,74 @@ Cả 20 lượt đều ở trạng thái `ready` và tải được MP4. Trên m
 
 Giữ ngưỡng thử nghiệm hiện tại ở 250 MB, 600 giây, 1080p, 60 FPS và tối đa 5 clip cho mỗi lần ghép. Các phép đo chạm gần ngưỡng thời lượng và ngưỡng dung lượng/FPS trên hai mẫu riêng. Chưa đo mẫu nhiều chuyển động gần 600 giây, 250 MB và 60 FPS đồng thời hoặc hiệu năng trên VPS.
 
-## 14. Sprint 5 · Chạy thử bản Nén theo dung lượng mục tiêu
+## 14. Giai đoạn tiếp theo · Sprint 5 và 6
+
+Hai sprint này triển khai trên local. Sprint 5 bổ sung một chế độ trong **Nén Video**. Sprint 6 thêm công cụ **Trích xuất âm thanh** trong **Công cụ Video** và **Tất cả công cụ**. Mỗi sprint chốt hợp đồng API trước để FE và BE có thể triển khai song song. Dựa vào [bộ số đo VID-09](#kết-quả-benchmark) để so sánh thời gian, RAM và dung lượng đầu ra.
+
+### Hợp đồng và vòng đời dùng chung
+
+| Tính năng | Workspace | `POST /api/video` | Kết quả |
+|---|---|---|---|
+| Nén theo dung lượng mục tiêu | `/video/compress`, lựa chọn **Theo dung lượng mục tiêu** | `tool=compress&preset=target&targetBytes=10000000` | `video-da-nen.mp4`, `video/mp4` |
+| Trích xuất âm thanh | `/video/extract-audio`, mặc định **MP3**, thêm lựa chọn **WAV** | `tool=extract-audio&format=mp3` hoặc `format=wav` | `am-thanh-trich-xuat.mp3` với `audio/mpeg`, hoặc `am-thanh-trich-xuat.wav` với `audio/wav` |
+
+- Cả hai nhận một tệp nhị phân theo luồng upload video hiện tại. Giữ giới hạn nguồn MP4 H.264 tối đa **250 MB, 600 giây, 1080p, 60 FPS**. Nén nhận AAC nếu nguồn có tiếng. Trích âm thanh cần một track AAC hỗ trợ trong MP4.
+- Dùng lại `/api/video`, `/api/video/result`, queue `video-mp4`, `media-worker` và volume `media-data`. Giữ quota **2 slot** và **12 lượt/giờ** mỗi phiên, quyền tải theo phiên và TTL mặc định **1 giờ**. Triển khai bằng image media hiện tại sau khi xác nhận encoder cần thiết có sẵn.
+- Dùng cờ đề xuất `VIDEO_TARGET_COMPRESSION_ENABLED` và `VIDEO_AUDIO_EXTRACT_ENABLED` qua API capabilities. Khi tắt, UI ẩn tùy chọn hoặc thẻ tương ứng và API từ chối tạo job mới. Job đã nhận vẫn được đọc trạng thái, hủy và tải theo phiên và TTL.
+- Mỗi slice cập nhật OpenAPI và đồng bộ contract từ BE sang FE. Lưu preset, số byte mục tiêu hoặc định dạng xuất trong tùy chọn job đã chuẩn hóa. Gửi lại cùng token với cùng tùy chọn trả cùng job. Dùng token đó với mục tiêu hoặc định dạng khác trả `409`. Chạy hồi quy hợp đồng Cắt và Nén hiện tại để xác nhận client cũ vẫn tạo, đọc và tải được job.
+
+### Sprint 5 · Nén theo dung lượng mục tiêu
+
+#### VID-10 · Thêm tùy chọn dung lượng vào Workspace
+
+- **FE** — Giữ **Giữ chất lượng** và **Tệp nhỏ hơn**. Thêm **Theo dung lượng mục tiêu** khi cờ bật, với nút chọn nhanh 10 MB, 25 MB và ô nhập số nguyên 1–250 MB. Hiện dung lượng nguồn và mức tối đa người dùng chọn. Nếu nguồn đã vừa mức đó, thông báo có thể dùng tệp gốc và tắt nút gửi. Đổi mức hoặc đổi tệp tạo token mới cho lần gửi tiếp theo.
+- **BE** — Bổ sung biến thể `preset=target` với `targetBytes` là số nguyên thập phân từ 1.000.000 đến 250.000.000. Dùng **1 MB = 1.000.000 byte** ở cả hai repo. Từ chối tham số thiếu, lặp, âm, phân số, ngoài phạm vi hoặc gắn vào preset cũ. Sau khi nhận nguồn, dùng số byte thực đã lưu để kiểm tra mục tiêu thấp hơn kích thước nguồn. Nếu nguồn đã vừa mức, trả lỗi có hướng dẫn dùng tệp gốc, dọn upload dở và giải phóng slot. Giữ trình xử lý upload và giới hạn byte hiện tại.
+- **Nghiệm thu local** — Ô nhập, nút nhanh và thông báo hoạt động bằng cả bàn phím lẫn cảm ứng. Mức **10 MB** gửi đúng **10.000.000 byte**. FE và API xử lý nhất quán với mức bằng/lớn hơn tệp nguồn. API từ chối giá trị lỗi trước khi tạo job. Tắt cờ vẫn chạy được hai preset cũ.
+
+#### VID-11 · Encode đủ clip trong ngân sách byte
+
+- **FE** — Hiển thị mức đặt trong lúc xử lý, kích thước MP4 thật khi xong và giữ nút hủy trong mọi giai đoạn. Hiện hướng dẫn tăng mức mục tiêu hoặc cắt ngắn clip nếu worker không thể tạo bản đầy đủ trong giới hạn.
+- **BE** — Probe thời lượng và hướng hiển thị, rồi tính ngân sách bitrate từ mục tiêu sau khi dành phần cho AAC và chi phí container. Dùng encoding H.264 hai lượt, với cấu hình scale/FPS nhất quán giữa hai lượt. Xét các mức cạnh ngắn 1080, 720, 540 và 360 px theo ngân sách bitrate đã đo, giữ tỷ lệ và không phóng lớn nguồn. Giữ FPS nguồn và track AAC đầu tiên theo luồng Nén hiện tại. Đầu ra dùng H.264 `yuv420p` và AAC nếu nguồn có tiếng. Ghi thống kê hai lượt và tệp đang encode trong thư mục attempt. [FFmpeg về encoding hai lượt](https://ffmpeg.org/ffmpeg.html#Video-Options)
+- **BE** — Kiểm tra MP4 bằng `ffprobe`, đối chiếu hướng, thời lượng, track và dùng `stat` để so số byte thực với mục tiêu. Thử lại tối đa một lần ở ngân sách thấp hơn nếu còn đủ thời gian. Tiến trình theo giai đoạn chỉ tăng, kể cả khi encode lại, và đạt 100% sau khi xác thực đầu ra. Mọi lượt encode và retry của job cùng chia một deadline xử lý tối đa 5 phút kể từ lần bắt đầu, giới hạn thêm bởi `expiresAt`. Nếu vượt hạn hoặc không thể đạt mục tiêu với cấu hình đã kiểm thử, kết thúc bằng lỗi và dọn attempt. Tham số `-fs` có thể làm FFmpeg dừng ghi sớm, nên chỉ dùng ngưỡng bảo vệ dung lượng tạm khi cần. Điều kiện công bố kết quả là clip còn đủ và số byte đã kiểm tra không vượt mục tiêu. [FFmpeg về giới hạn kích thước đầu ra](https://ffmpeg.org/ffmpeg.html#Main-options)
+- **Nghiệm thu local** — Với ít nhất hai mức khả thi trên clip ngang và dọc, tải MP4 rồi đo `outputBytes <= targetBytes`. So khung hình đầu/cuối, phát thử, đối chiếu thời lượng video trong sai số tối đa hai khung hình hoặc 100 ms nếu lớn hơn, kèm ca có tiếng và im lặng. Mức quá thấp trả thông báo phù hợp và không có nút tải. Hủy ở lượt phân tích hoặc lượt ghi đầu ra đều trả trạng thái đúng và dọn thống kê lẫn tệp dở.
+
+#### VID-12 · Chốt ngưỡng nén và hồi quy
+
+- **FE** — Kiểm tra cả ba lựa chọn Nén trên Chrome 1360 px và 390 px. Chạy luồng chọn tệp, đổi mức, tải ở trạng thái sẵn sàng và báo khi hết hạn. Kiểm tra nhãn tải và số byte kết quả khớp với tệp tải xuống.
+- **BE** — Đo clip chuyển động mạnh, clip ít chuyển động, nguồn dọc có metadata xoay và hai nhóm mẫu gần giới hạn VID-09. Ghi mục tiêu byte, đầu ra byte, codec, thời lượng, số lượt encode, giây xử lý, đỉnh RAM, dung lượng tạm và lỗi. Chốt dải bitrate/độ phân giải theo kết quả, với mẫu chữ nhỏ hoặc bản ghi màn hình để đánh giá chất lượng. Nếu ca biên vượt ngân sách, giới hạn chế độ mục tiêu ở phạm vi đã đạt và hiển thị giới hạn đó trên FE.
+- **Nghiệm thu local** — Hai preset cũ và Cắt MP4 vẫn đạt bộ hồi quy. Trường hợp chỉ còn một slot hoạt động có kết quả nhất quán khi gửi đồng thời. API chỉ cho tải MP4 đủ thời lượng, đạt mục tiêu byte và còn hạn. Đủ số đo và ca thất bại có chủ đích trước khi bật cờ ở stack test tay.
+
+### Sprint 6 · Trích xuất âm thanh MP3/WAV
+
+#### VID-13 · Chọn định dạng và xác định track nguồn
+
+- **FE** — Thêm đường dẫn `/video/extract-audio`, thẻ danh mục và đường quay về sau nhập mã mời. Dùng lại dropzone và preview video. Chọn **MP3** để có tệp nhỏ hoặc **WAV** để dùng trong trình chỉnh âm thanh. Ghi rõ công cụ lấy toàn bộ track mặc định. Với video trình duyệt không phát trước được, vẫn cho gửi MP4 để server kiểm tra.
+- **BE** — Chỉ nhận `format=mp3` hoặc `format=wav`. Probe container/codec thật và ưu tiên track AAC có cờ mặc định, sau đó dùng track AAC đầu tiên nếu không có. Phạm vi đầu tiên nhận track mono hoặc stereo. Khi nguồn không có audio, codec không hỗ trợ hoặc track đã chọn vượt phạm vi kênh, worker trả mã lỗi ổn định để FE hiển thị thông báo tương ứng.
+- **Nghiệm thu local** — UI hiện đúng khi cờ bật và trở về đúng trang sau mã mời beta. Với hai track có tần số khác nhau, test xác nhận chọn đúng track mặc định và đúng track đầu tiên khi bỏ cờ mặc định. MP4 không có track, codec lạ và file giả đuôi đều bị từ chối với lý do đúng. Track chứa im lặng vẫn được xử lý.
+
+#### VID-14 · Xuất và tải MP3/WAV
+
+- **FE** — Hiển thị định dạng đã chọn, dung lượng kết quả, nút tải tương ứng và thời gian còn lại. Đổi định dạng hoặc tệp nguồn đặt lại kết quả hiện trên Workspace. Chọn một định dạng cho mỗi lượt gửi.
+- **BE** — Dùng FFmpeg chỉ chọn track đã probe. Xuất MP3 với `libmp3lame` ở 192 kb/s và WAV với PCM 16-bit `pcm_s16le` ở 48 kHz, giữ mono/stereo. Bỏ stream hình, phụ đề và metadata không cần thiết. Giới hạn đầu ra WAV đề xuất **120.000.000 byte**, kiểm tra sớm kích thước ước tính và kiểm tra lại số byte thực. Xác thực bằng `ffprobe` trước khi cấp kết quả và chỉ trả tên tệp, MIME và đường dẫn server ánh xạ từ định dạng trong job. [FFmpeg về chọn stream đầu ra](https://ffmpeg.org/ffmpeg.html#Stream-selection) · [Bộ mã hóa MP3 của FFmpeg](https://ffmpeg.org/ffmpeg-codecs.html#libmp3lame)
+- **BE** — Mở rộng danh sách đầu ra hợp lệ của endpoint tải theo từng thao tác. Các job video cũ chỉ đọc `output.mp4`, job mới chỉ đọc `output.mp3` hoặc `output.wav` tương ứng. Giữ kiểm tra thư mục attempt, cookie phiên, `Content-Disposition`, TTL và chính sách cache.
+- **Nghiệm thu local** — Tải và phát cả hai tệp trên Chrome. `ffprobe` tìm đúng một track audio, codec và số kênh kỳ vọng, không có video. So thời lượng với track audio nguồn, sai số tối đa 150 ms cho MP3 và 50 ms cho WAV trên bộ mẫu. Dùng mốc tiếng bíp đầu, giữa và cuối để phát hiện mất hoặc đảo đoạn. MIME, tên và số byte khớp với tệp tải xuống.
+
+#### VID-15 · Hồi quy vòng đời và benchmark âm thanh
+
+- **FE** — Kiểm tra điều hướng, tải MP3/WAV desktop/mobile, lỗi nguồn không có track, hủy và hết hạn. Sau TTL, kết quả cũ biến khỏi Workspace. Xác nhận bảy công cụ video đã triển khai vẫn hiện và chạy theo cờ hiện có.
+- **BE** — Chạy cùng bộ QA cho nén mục tiêu và trích âm thanh. Đo MP3/WAV riêng trên clip ngắn và clip stereo gần 600 giây, ghi thời gian, RAM, số byte nguồn/kết quả và dung lượng tạm. Dùng stack QA TTL ngắn để kiểm tra thu hồi kết quả. Thử một job nén chạy cùng một job âm thanh chờ để xác nhận slot được giải phóng khi hủy, lỗi hoặc kết thúc.
+- **Nghiệm thu local** — Cùng token và cùng tùy chọn trả một job, còn đổi mức hoặc định dạng trả `409`. Phiên khác nhận `404` khi đọc, hủy hoặc tải. Job đã hủy không tải được, job hết hạn trả `410`, và thư mục chứa nguồn lẫn đầu ra được dọn. Cả hai tính năng mới qua kiểm thử ở cờ bật/tắt, bộ VID-09 vẫn đạt và báo cáo benchmark được lưu cùng kế hoạch.
+
+### Cách chạy và ghi nhận kết quả
+
+1. Dùng stack test tay với BE cổng **3179** và FE cổng **3000**. Chạy `yarn dev` ở BE, `npm run dev` ở FE và trỏ `BACKEND_API_ORIGIN=http://127.0.0.1:3179`. Sau khi có hai cờ mới, bật từng cờ trên BE và rebuild local cho slice đang thử.
+2. Tái sử dụng [lệnh QA và fixture VID-09](#13-vid-09-trên-local). Bổ sung fixture chữ nhỏ, clip nhiều chuyển động và track AAC mono/stereo có mốc bíp. Thêm một bản hai track khác tần số, ưu tiên track thứ hai bằng cờ mặc định.
+3. BE thêm ca encode và kiểm tra artifact cho từng thao tác. Mở rộng [bộ vòng đời](../tests/video_lifecycle.py) và [script benchmark](../tests/video_benchmark.py) để chạy hai thao tác mới. FE thêm ca chọn tùy chọn, gửi job, tải và phát tệp trong bộ Workspace. Chạy lại typecheck ở hai repo, build frontend và kiểm tra hợp đồng đã đồng bộ.
+4. Dùng stack QA riêng với TTL **25 giây** cho fixture ngắn đã xác nhận xử lý kịp, sweep **1 giây**. Chạy benchmark trên stack TTL thường để đo cả clip dài. Ghi phiên bản FFmpeg, trình duyệt, thời gian, bộ nhớ, byte và kết quả của từng ca. Tắt stack QA sau khi thử.
+
+Các tính năng phụ đề, watermark, cắt âm thanh và chuyển đổi đa định dạng tiếp tục ở backlog. Sprint 5 và 6 kết thúc ở nghiệm thu local. Triển khai VPS nằm ngoài phạm vi hai sprint này.
+
+### Sprint 5 · Chạy thử bản Nén theo dung lượng mục tiêu
 
 Bật cờ trên backend local, rồi mở **Công cụ Video → Nén Video** ở frontend.
 
@@ -441,3 +510,34 @@ MEDIA_WORKER_CONTAINER=file-tools-manual-media-worker-1 python3 -u tests/video_b
 Chrome thử tải và phát lại MP4 ở mức 1 MB, đối chiếu thời lượng với nguồn. Fixture dọc có metadata xoay giữ đúng hướng và nguồn không có tiếng vẫn không có audio. Đã thử mục tiêu thấp hơn ngân sách tối thiểu, bật/tắt cờ, token dùng lại, hủy trong cả hai lượt nén, quota chung, quyền tải và hết hạn trên stack QA. Cắt MP4 và hai preset cũ đều qua hồi quy.
 
 Các mẫu gần giới hạn kích thước, FPS và thời lượng được đo riêng. Giữ giới hạn thử nghiệm hiện tại và mức sàn bitrate để từ chối mục tiêu quá thấp. Cần bộ mẫu đa dạng hơn để chốt ngưỡng chất lượng cho một lượt công bố rộng hơn.
+
+### Sprint 6 · Chạy thử Trích xuất âm thanh trên local
+
+Bật công cụ tại backend rồi mở **Công cụ Video → Trích xuất âm thanh**. MP3 là lựa chọn ban đầu. WAV 48 kHz, PCM 16-bit dành cho công việc chỉnh âm thanh. Mỗi lượt xuất một định dạng.
+
+```sh
+VIDEO_AUDIO_EXTRACT_ENABLED=1 VIDEO_TARGET_COMPRESSION_ENABLED=1 VIDEO_REFRAME_ENABLED=1 VIDEO_EDITS_ENABLED=1 VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1 yarn dev --build
+```
+
+```sh
+# Backend
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_audio.py http://127.0.0.1:3179 /tmp/mediakit-sprint6
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_audio.py http://127.0.0.1:3179 /tmp/mediakit-sprint6 --benchmark-fixture
+MEDIA_WORKER_CONTAINER=file-tools-manual-media-worker-1 python3 tests/video_benchmark.py http://127.0.0.1:3179 /tmp/mediakit-sprint6 --audio
+
+# Frontend
+TEST_VIDEO_AUDIO=/tmp/mediakit-sprint6/two-tracks.mp4 node --test tests/video-audio-workspace.mjs
+```
+
+Bộ fixture dùng tín hiệu 400 Hz cho track đầu tiên và 900 Hz cho track thứ hai. Khi track thứ hai có cờ mặc định, cả MP3 và WAV cho tín hiệu 900 Hz. Bỏ cờ cho kết quả 400 Hz. Test đọc tín hiệu tại ba vị trí, kiểm tra codec và thời lượng, xử lý nguồn AAC mono im lặng và kiểm tra lỗi file sai định dạng, thiếu track hoặc codec ngoài phạm vi. Với MP4 phân mảnh, bộ lọc đồng bộ audio theo timestamp để giữ khoảng nghỉ giữa các frame.
+
+Chrome desktop/mobile đã phát lại MP3 và WAV tải xuống, kiểm tra tên tệp, MIME và thời lượng. Stack QA TTL 25 giây xác nhận hủy job đang chờ và đang chạy, giới hạn hai slot dùng chung với Nén, quyền tải theo phiên, HTTP `410` và dọn dữ liệu. Bài kiểm thử với mã mời thật quay lại đúng trang Trích xuất âm thanh.
+
+| Mẫu stereo | Định dạng | Byte nguồn | Byte đầu ra | Giây từ upload đến sẵn sàng | RAM lấy mẫu (MiB) | Byte thiết bị đọc / ghi |
+|---|---|---:|---:|---:|---:|---:|
+| 3 giây | MP3 | 104,398 | 73,773 | 0.24 | 72 | 0 / 0 |
+| 3 giây | WAV | 104,398 | 577,614 | 0.25 | 68 | 0 / 0 |
+| 595 giây | MP3 | 19,956,602 | 14,281,389 | 2.72 | 99 | 0 / 0 |
+| 595 giây | WAV | 19,956,602 | 114,241,614 | 0.50 | 195 | 0 / 0 |
+
+Các số đo dùng FFmpeg 5.1.9 trên Docker local, chưa tính thời gian tải tệp về trình duyệt. Mẫu WAV dài nằm dưới giới hạn đầu ra 120.000.000 byte. Nguồn ngoài MP4 AAC mono/stereo và thao tác chọn track thủ công nằm trong backlog.

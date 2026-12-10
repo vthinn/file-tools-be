@@ -25,4 +25,6 @@ export const videoEditsEnabled = () => process.env.VIDEO_EDITS_ENABLED === '1';
 
 export const videoTargetCompressionEnabled = () => process.env.VIDEO_TARGET_COMPRESSION_ENABLED === '1';
 
+export const videoAudioExtractEnabled = () => process.env.VIDEO_AUDIO_EXTRACT_ENABLED === '1';
+
 export const videoReframeEnabled = () => process.env.VIDEO_REFRAME_ENABLED === '1';

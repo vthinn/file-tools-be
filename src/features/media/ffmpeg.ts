@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors, reframeGeometry, VIDEO_FRAMES } from './contract';
-import type { Mp4SourceFormat, TargetCompression, VideoOptions } from './contract';
+import type { AudioFormat, Mp4SourceFormat, TargetCompression, VideoOptions } from './contract';
 
 const exec = promisify(execFile);
 
@@ -19,7 +19,9 @@ type Stream = {
   height: number;
   duration?: string;
   avg_frame_rate?: string;
-  disposition?: { attached_pic?: number };
+  channels?: number;
+  sample_rate?: string;
+  disposition?: { attached_pic?: number; default?: number };
   side_data_list?: { rotation?: number }[];
 };
 
@@ -43,17 +45,25 @@ const conversionInputs = {
   webm: { demuxer: 'matroska', video: ['vp8', 'vp9'], audio: ['opus', 'vorbis'] },
 };
 
-export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat) {
+export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat, extractingAudio = false) {
   const profile = sourceFormat ? conversionInputs[sourceFormat] : conversionInputs.mp4;
   const formatError = sourceFormat ? mediaErrors.conversionFormat : mediaErrors.format;
   const info = await probe(path, profile.demuxer).catch(() => { throw new MediaInputError(formatError); });
   const video = info.streams.find((stream) => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
-  const audio = info.streams.find((stream) => stream.codec_type === 'audio');
+  const audioStreams = info.streams.filter(stream => stream.codec_type === 'audio');
+  const audio = extractingAudio
+    ? audioStreams.find(stream => stream.codec_name === 'aac' && stream.disposition?.default)
+      ?? audioStreams.find(stream => stream.codec_name === 'aac')
+    : audioStreams[0];
   const brand = info.format.tags?.major_brand ?? '';
   if (!video || !profile.video.includes(video.codec_name) || (audio && !profile.audio.includes(audio.codec_name)) ||
       ((!sourceFormat || sourceFormat === 'mp4') && !/^(isom|iso[2-9]|mp4[12]|avc1|dash|M4V )$/.test(brand)) ||
       (sourceFormat && ['smpte2084', 'arib-std-b67'].includes(video.color_transfer ?? ''))) {
     throw new MediaInputError(formatError);
+  }
+  if (extractingAudio) {
+    if (!audioStreams.length) throw new MediaInputError(mediaErrors.audioMissing);
+    if (!audio || (audio.channels !== 1 && audio.channels !== 2)) throw new MediaInputError(mediaErrors.audioUnsupported);
   }
   const containerDuration = Number(info.format.duration);
   const duration = Math.min(containerDuration, Number(video.duration ?? containerDuration));
@@ -65,7 +75,7 @@ export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat)
     throw new MediaInputError(mediaErrors.limits);
   }
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
-  return { video, audio, containerDuration, audioCount: info.streams.filter(stream => stream.codec_type === 'audio').length,
+  return { video, audio, containerDuration, audioCount: audioStreams.length,
     duration, fps, rotation, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
 }
 
@@ -103,6 +113,40 @@ export async function checkOutput(path: string, seconds: number, input: Input, o
       (options.tool !== 'mute' && input.audio && audio?.codec_name !== 'aac') ||
       !Number.isFinite(duration) || Math.abs(duration - seconds) > durationTolerance) {
     throw new MediaInputError(mediaErrors.output);
+  }
+}
+
+export async function extractAudio(
+  source: string, output: string, input: Input, format: AudioFormat,
+  cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
+) {
+  const audio = input.audio;
+  const seconds = Number(audio?.duration);
+  if (!audio || !Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_VIDEO_SECONDS + 0.01) {
+    throw new MediaInputError(mediaErrors.audioUnsupported);
+  }
+  const wav = format === 'wav';
+  const maxWavBytes = 120_000_000;
+  if (wav && Math.ceil(seconds * 48_000) * (audio.channels ?? 2) * 2 + 4096 > maxWavBytes) {
+    throw new MediaInputError(mediaErrors.limits);
+  }
+  const codec = wav ? 'pcm_s16le' : 'libmp3lame';
+  await runEncode([
+    '-hide_banner', '-nostdin', '-v', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1',
+    '-protocol_whitelist', 'file', '-f', input.demuxer, '-threads', '2', '-i', source,
+    '-map', `0:${audio.index}`, '-map_metadata', '-1', '-map_chapters', '-1',
+    '-af', 'aresample=async=1:min_hard_comp=0.02', '-c:a', codec, ...(wav ? ['-ar', '48000', '-fs', String(maxWavBytes)] : ['-b:a', '192k']),
+    '-f', format, output,
+  ], seconds, cancelPath, expiresAt, onProgress);
+
+  const result = await probe(output, format).catch(() => { throw new MediaInputError(mediaErrors.audioOutput); });
+  const [track] = result.streams;
+  const length = Number(track?.duration ?? result.format.duration);
+  if (result.streams.length !== 1 || track?.codec_type !== 'audio' ||
+      track.codec_name !== (wav ? 'pcm_s16le' : 'mp3') || track.channels !== audio.channels ||
+      !Number.isFinite(length) || Math.abs(length - seconds) > (wav ? 0.05 : 0.15) ||
+      (wav && (track.sample_rate !== '48000' || (await stat(output)).size > maxWavBytes))) {
+    throw new MediaInputError(mediaErrors.audioOutput);
   }
 }
 

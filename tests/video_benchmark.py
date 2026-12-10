@@ -70,8 +70,11 @@ def measure(base, container, label, query, files):
     elapsed = round(time.monotonic() - started, 2)
     if state['state'] == 'ready':
         code, output = session.send('/api/video/result', key)
-        assert code == 200 and output[4:8] == b'ftyp', (code, output[:100])
-        target = parse_qs(query).get('targetBytes')
+        assert code == 200 and len(output) == state['result']['outputBytes'], (code, output[:100])
+        options = parse_qs(query)
+        if options.get('tool') != ['extract-audio']:
+            assert output[4:8] == b'ftyp', output[:100]
+        target = options.get('targetBytes')
         if target:
             assert len(output) == state['result']['outputBytes'] <= int(target[0]), state
         assert sorted(progress) == progress and all(0 <= item < 100 for item in progress), progress
@@ -133,7 +136,16 @@ def target_compression(base, directory, container):
     return all(results)
 
 
+def audio_extraction(base, directory, container):
+    results = []
+    for label, filename in [('short', 'two-tracks.mp4'), ('595s', 'long.mp4')]:
+        for format in ('mp3', 'wav'):
+            query = f'tool=extract-audio&format={format}'
+            results.append(measure(base, container, f'{format}-{label}', query, [directory / filename]))
+    return all(results)
+
+
 if __name__ == '__main__':
-    benchmarks = {'--stress': stress, '--target': target_compression}
+    benchmarks = {'--stress': stress, '--target': target_compression, '--audio': audio_extraction}
     benchmark = benchmarks[sys.argv[3]] if len(sys.argv) > 3 else main
     sys.exit(0 if benchmark(sys.argv[1], Path(sys.argv[2]), os.environ['MEDIA_WORKER_CONTAINER']) else 1)

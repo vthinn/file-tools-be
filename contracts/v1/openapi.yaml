@@ -122,7 +122,7 @@ paths:
       summary: Gửi video để cắt, nén, ghép, xoay, tắt tiếng hoặc chuyển sang MP4
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe, extract-audio] } }
         - { in: query, name: aspect, schema: { enum: ['16:9', '9:16', '1:1'] } }
         - { in: query, name: mode, schema: { enum: [fit, fill] } }
         - { in: query, name: anchorX, schema: { type: number, minimum: 0, maximum: 1, default: 0.5 } }
@@ -131,6 +131,7 @@ paths:
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
         - { in: query, name: preset, schema: { enum: [quality, small, target] } }
+        - { in: query, name: format, schema: { enum: [mp3, wav] }, description: Bắt buộc khi tool là extract-audio. }
         - { in: query, name: targetBytes, schema: { type: integer, minimum: 1000000, maximum: 250000000 }, description: Bắt buộc khi preset là target. }
       requestBody:
         required: true
@@ -240,7 +241,22 @@ paths:
         '404': { description: Job không tồn tại, chế độ chưa bật hoặc phiên không có quyền }
         '409': { description: Chưa có kết quả }
         '410': { description: Job hết hạn }
-  /api/video/result: *download
+  /api/video/result:
+    parameters:
+      - { $ref: '#/components/parameters/JobToken' }
+    get:
+      summary: Tải MP4, MP3 hoặc WAV theo tùy chọn job
+      security: [{ Cookie: [] }]
+      responses:
+        '200':
+          description: Tệp kết quả đính kèm
+          content:
+            video/mp4: { schema: { type: string, format: binary } }
+            audio/mpeg: { schema: { type: string, format: binary } }
+            audio/wav: { schema: { type: string, format: binary } }
+        '404': { description: Job không tồn tại hoặc phiên không có quyền }
+        '409': { description: Chưa có kết quả }
+        '410': { description: Job hết hạn }
   /api/pdf/result: *download
 components:
   securitySchemes:

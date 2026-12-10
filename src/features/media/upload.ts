@@ -7,9 +7,9 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { MAX_VIDEO_BYTES, validTargetBytes, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
-import type { VideoAspect, VideoOptions } from './contract';
-import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled } from './jobs';
+import { MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import type { AudioFormat, VideoAspect, VideoOptions } from './contract';
+import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled, videoAudioExtractEnabled } from './jobs';
 
 import { MergeUploadError, saveMergeClips } from './merge-upload';
 
@@ -18,6 +18,11 @@ class UploadTooLarge extends Error {}
 function optionsFrom(request: Request, filename: string): VideoOptions | null {
   const url = new URL(request.url);
   const tool = url.searchParams.get('tool');
+  if (tool === 'extract-audio') {
+    const formats = url.searchParams.getAll('format');
+    return formats.length === 1 && Object.hasOwn(audioOutputs, formats[0])
+      ? { tool, format: formats[0] as AudioFormat } : null;
+  }
   if (tool === 'convert-mp4') {
     const sourceFormat = mp4SourceFormat(filename);
     return sourceFormat ? { tool, sourceFormat } : null;
@@ -59,6 +64,9 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
 }
 
 function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+  if (stored.tool === 'extract-audio' || requested.tool === 'extract-audio') {
+    return stored.tool === 'extract-audio' && requested.tool === 'extract-audio' && stored.format === requested.format;
+  }
   if ((stored.tool === 'compress' && stored.preset === 'target') ||
       (requested.tool === 'compress' && requested.preset === 'target')) {
     return stored.tool === 'compress' && stored.preset === 'target' &&
@@ -89,6 +97,9 @@ export async function createMediaJob(request: Request) {
   const options = optionsFrom(request, filename);
   if (options?.tool === 'convert-mp4' && !videoConvertEnabled()) {
     return json({ error: 'Chuyển sang MP4 chưa được bật.' }, 404);
+  }
+  if (options?.tool === 'extract-audio' && !videoAudioExtractEnabled()) {
+    return json({ error: 'Trích xuất âm thanh chưa được bật.' }, 404);
   }
   if (options?.tool === 'merge' && !videoMergeEnabled()) return json({ error: 'Ghép Video chưa được bật.' }, 404);
   if ((options?.tool === 'rotate' || options?.tool === 'mute') && !videoEditsEnabled()) {
