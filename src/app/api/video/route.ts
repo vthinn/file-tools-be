@@ -28,8 +28,8 @@ export async function GET(request: Request) {
         ? job.failedReason : mediaErrors.output);
     }
     if (state === 'ready' && job.returnvalue) {
-      const { inputBytes, outputBytes } = job.returnvalue;
-      status.result = { inputBytes, outputBytes };
+      const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
+      status.result = { inputBytes, outputBytes, ...(inputHadAudio === undefined ? {} : { inputHadAudio }) };
     }
     return json(status);
   } catch {

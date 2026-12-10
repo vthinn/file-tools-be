@@ -119,10 +119,11 @@ paths:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
     post:
-      summary: Gửi video để cắt, nén, ghép hoặc chuyển sang MP4
+      summary: Gửi video để cắt, nén, ghép, xoay, tắt tiếng hoặc chuyển sang MP4
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute] } }
+        - { in: query, name: degrees, schema: { type: integer, enum: [90, 180, 270] }, description: Góc xoay theo chiều kim đồng hồ cho rotate. }
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
         - { in: query, name: preset, schema: { enum: [quality, small] } }

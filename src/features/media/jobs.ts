@@ -8,7 +8,7 @@ export const MEDIA_DIR = resolve(process.env.MEDIA_JOB_DIR ?? '.media-jobs');
 export const VIDEO_SOURCE = 'input/source.mp4';
 
 export type MediaData = { session?: string; expiresAt: number; options: VideoOptions; clipCount?: number };
-export type MediaResult = { file: string; inputBytes: number; outputBytes: number };
+export type MediaResult = { file: string; inputBytes: number; outputBytes: number; inputHadAudio?: boolean };
 
 export function mediaQueue() {
   const state = globalThis as typeof globalThis & { mediaQueue?: Queue<MediaData, MediaResult> };
@@ -20,3 +20,5 @@ export const videoConvertEnabled = () => process.env.VIDEO_CONVERT_ENABLED === '
 export const MERGE_MANIFEST = 'input/merge.json';
 export const mergeClipName = (index: number) => `clip-${index}.mp4`;
 export const videoMergeEnabled = () => process.env.VIDEO_MERGE_ENABLED === '1';
+
+export const videoEditsEnabled = () => process.env.VIDEO_EDITS_ENABLED === '1';

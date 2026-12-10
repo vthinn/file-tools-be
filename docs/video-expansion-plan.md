@@ -215,3 +215,16 @@ Trong checkout FE, dùng các clip mẫu vừa tạo để kiểm tra kéo thả
 ```sh
 TEST_VIDEO_MERGE_FIXTURES=/tmp/mediakit-merge node --test tests/video-merge-workspace.mjs
 ```
+
+## 11. Chạy thử Xoay và Tắt tiếng Video trên local
+
+```sh
+VIDEO_EDITS_ENABLED=1 VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1 yarn dev --build
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_edits.py http://127.0.0.1:3179 /tmp/mediakit-edits
+```
+
+Trong checkout FE, kiểm tra xem trước và tải MP4 bằng fixture vừa tạo.
+
+```sh
+TEST_VIDEO_EDITS_FIXTURES=/tmp/mediakit-edits node --test tests/video-edits-workspace.mjs
+```

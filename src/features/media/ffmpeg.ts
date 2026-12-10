@@ -63,22 +63,30 @@ export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat)
     throw new MediaInputError(mediaErrors.limits);
   }
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
-  return { video, audio, duration, fps, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
+  return { video, audio, audioCount: info.streams.filter(stream => stream.codec_type === 'audio').length,
+    duration, fps, rotation, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
 }
 
 type Input = Awaited<ReturnType<typeof inspectInput>>;
 
-export async function checkOutput(path: string, seconds: number, input: Input) {
+export async function checkOutput(path: string, seconds: number, input: Input, options: VideoOptions) {
   const info = await probe(path).catch(() => { throw new MediaInputError(mediaErrors.output); });
   const video = info.streams.find((stream) => stream.codec_type === 'video');
   const audio = info.streams.find((stream) => stream.codec_type === 'audio');
   const duration = Number(video?.duration ?? info.format.duration);
-  const expectedWidth = input.rotated ? input.video.height : input.video.width;
-  const expectedHeight = input.rotated ? input.video.width : input.video.height;
-  const wrongConversion = input.converting && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
+  const quarterTurn = options.tool === 'rotate' && options.degrees !== 180;
+  const swapped = input.rotated !== quarterTurn;
+  const expectedWidth = swapped ? input.video.height : input.video.width;
+  const expectedHeight = swapped ? input.video.width : input.video.height;
+  const wrongMute = options.tool === 'mute' && (audio || video?.width !== input.video.width ||
+    video?.height !== input.video.height || (video.side_data_list?.find(data => data.rotation !== undefined)?.rotation ?? 0) !== input.rotation);
+  const wrongRotateAudio = options.tool === 'rotate' &&
+    info.streams.filter(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac').length !== input.audioCount;
+  const wrongConversion = (input.converting || options.tool === 'rotate') && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
     video?.width !== Math.ceil(expectedWidth / 2) * 2 || video?.height !== Math.ceil(expectedHeight / 2) * 2 ||
     video?.side_data_list?.some(data => !!data.rotation));
-  if (wrongConversion || video?.codec_name !== 'h264' || (input.audio && audio?.codec_name !== 'aac') ||
+  if (wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
+      (options.tool !== 'mute' && input.audio && audio?.codec_name !== 'aac') ||
       !Number.isFinite(duration) || Math.abs(duration - seconds) > Math.max(input.converting ? 0.1 : 0.08, (input.converting ? 2 : 1) / input.fps)) {
     throw new MediaInputError(mediaErrors.output);
   }
@@ -93,6 +101,10 @@ export function encode(
   cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
 ) {
   const trim = options.tool === 'trim';
+  const mute = options.tool === 'mute';
+  const rotationFilter = options.tool === 'rotate'
+    ? { 90: 'transpose=clock', 180: 'hflip,vflip', 270: 'transpose=cclock' }[options.degrees]
+    : '';
   const small = options.tool === 'compress' && options.preset === 'small';
   const width = input.rotated ? input.video.height : input.video.width;
   const height = input.rotated ? input.video.width : input.video.height;
@@ -108,11 +120,14 @@ export function encode(
     ...(trim ? ['-ss', String(options.start)] : []),
     '-i', source,
     ...(trim ? ['-t', String(length)] : []),
-    '-map', `0:${input.video.index}`, ...(input.audio ? ['-map', `0:${input.audio.index}`] : []),
+    '-map', `0:${input.video.index}`, ...(mute ? ['-an'] : options.tool === 'rotate' ? ['-map', '0:a?']
+      : input.audio ? ['-map', `0:${input.audio.index}`] : []),
     '-map_metadata', '-1', '-map_chapters', '-1',
-    '-filter_threads', '2', '-vf', filter, '-c:v', 'libx264', '-threads', '2',
-    '-preset', 'fast', '-crf', trim ? '18' : small ? '30' : '21', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough',
-    '-c:a', 'aac', '-b:a', small ? '96k' : '160k', '-ac', '2',
+    ...(mute ? ['-c:v', 'copy'] : [
+      '-filter_threads', '2', '-vf', rotationFilter ? `${rotationFilter},${filter}` : filter,
+      '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', trim ? '18' : small ? '30' : '21',
+      '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-c:a', 'aac', '-b:a', small ? '96k' : '160k', '-ac', '2',
+    ]),
     '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
   ];
 

@@ -12,10 +12,15 @@ export function mp4SourceFormat(name: string) {
   return name.includes('.') ? MP4_SOURCE_FORMATS.find(format => format === extension) : undefined;
 }
 
+export const ROTATION_ANGLES = [90, 180, 270] as const;
+export type RotationAngle = typeof ROTATION_ANGLES[number];
+
 export type VideoOptions =
   | { tool: 'trim'; start: number; end: number }
   | { tool: 'compress'; preset: Preset }
   | { tool: 'merge' }
+  | { tool: 'rotate'; degrees: RotationAngle }
+  | { tool: 'mute' }
   | { tool: 'convert-mp4'; sourceFormat: Mp4SourceFormat };
 
 export type VideoStatus = {
@@ -23,7 +28,7 @@ export type VideoStatus = {
   expiresAt: number;
   progress?: number;
   error?: string;
-  result?: { inputBytes: number; outputBytes: number };
+  result?: { inputBytes: number; outputBytes: number; inputHadAudio?: boolean };
 };
 
 export function validRange(start: number, end: number) {
@@ -32,6 +37,8 @@ export function validRange(start: number, end: number) {
 }
 
 export const videoTools = {
+  rotate: { title: 'Xoay Video', description: 'Xoay khung hình MP4 và giữ âm thanh.' },
+  mute: { title: 'Tắt tiếng Video', description: 'Xóa các track âm thanh khỏi video MP4.' },
   merge: { title: 'Ghép Video', description: 'Ghép từ 2 đến 5 clip MP4 theo thứ tự bạn chọn.' },
   trim: { title: 'Cắt video MP4', description: 'Chọn mốc đầu và cuối để xuất một đoạn video.' },
   'convert-mp4': { title: 'Chuyển sang MP4', description: 'Đổi MOV, AVI, MKV hoặc WebM sang MP4 H.264/AAC.' },

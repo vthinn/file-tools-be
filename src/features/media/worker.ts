@@ -24,6 +24,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
     const output = join(attempt, 'output.mp4');
     await job.updateProgress(0);
     const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
+    let inputHadAudio: boolean | undefined;
     let sources = [source];
     if (options.tool === 'merge') {
       const count = job.data.clipCount ?? 0;
@@ -39,11 +40,12 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
       }
       await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, reportProgress);
       if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
-      await checkOutput(output, seconds, input);
+      await checkOutput(output, seconds, input, options);
+      if (options.tool === 'mute') inputHadAudio = !!input.audio;
     }
     if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
     const [inputs, after] = await Promise.all([Promise.all(sources.map(path => stat(path))), stat(output)]);
-    return { file: `${basename(attempt)}/output.mp4`, inputBytes: inputs.reduce((bytes, item) => bytes + item.size, 0), outputBytes: after.size };
+    return { file: `${basename(attempt)}/output.mp4`, inputBytes: inputs.reduce((bytes, item) => bytes + item.size, 0), outputBytes: after.size, ...(inputHadAudio === undefined ? {} : { inputHadAudio }) };
   } catch (error) {
     await rm(attempt, { recursive: true, force: true });
     if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
