@@ -116,6 +116,64 @@ export function encode(
     '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
   ];
 
+  return runEncode(args, length, cancelPath, expiresAt, onProgress);
+}
+
+export async function mergeVideos(
+  sources: string[], output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
+) {
+  const inputs: Input[] = [];
+  for (const [index, source] of sources.entries()) {
+    if (Date.now() >= expiresAt || await wasCancelled(cancelPath)) throw new Error('Job ended');
+    try {
+      inputs.push(await inspectInput(source));
+    } catch (error) {
+      if (!(error instanceof MediaInputError)) throw error;
+      throw new MediaInputError(`Clip ${index + 1} — ${error.message}`);
+    }
+  }
+  const duration = inputs.reduce((total, input) => total + input.duration, 0);
+  if (duration > MAX_VIDEO_SECONDS + 0.01) throw new MediaInputError('Tổng thời lượng ghép vượt quá 10 phút.');
+  const audio = inputs.some(input => input.audio);
+  const filters: string[] = [];
+  const segments: string[] = [];
+  let seconds = 0;
+  for (const [index, input] of inputs.entries()) {
+    const length = Math.max(1, Math.round(input.duration * 30)) / 30;
+    seconds += length;
+    filters.push(`[${index}:${input.video.index}]setpts=PTS-STARTPTS,fps=30,` +
+      "scale=w='max(2,trunc(min(1280,720*dar)/2)*2)':h='max(2,trunc(min(720,1280/dar)/2)*2)'," +
+      `setsar=1,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p,` +
+      `tpad=stop_mode=clone:stop_duration=0.1,trim=duration=${length}[v${index}]`);
+    segments.push(`[v${index}]`);
+    if (audio) {
+      const source = input.audio
+        ? `[${index}:${input.audio.index}]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,apad`
+        : 'anullsrc=r=48000:cl=stereo';
+      filters.push(`${source},atrim=duration=${length}[a${index}]`);
+      segments.push(`[a${index}]`);
+    }
+  }
+  filters.push(`${segments.join('')}concat=n=${inputs.length}:v=1:a=${Number(audio)}[v]${audio ? '[a]' : ''}`);
+  const args = [
+    '-hide_banner', '-nostdin', '-v', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1',
+    ...sources.flatMap(source => ['-protocol_whitelist', 'file', '-f', 'mov', '-threads', '2', '-i', source]),
+    '-filter_complex_threads', '2', '-filter_complex', filters.join(';'), '-map', '[v]',
+    ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '160k'] : []),
+    '-map_metadata', '-1', '-map_chapters', '-1', '-c:v', 'libx264', '-threads', '2', '-preset', 'fast',
+    '-crf', '21', '-pix_fmt', 'yuv420p', '-r', '30', '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
+  ];
+  await runEncode(args, seconds, cancelPath, expiresAt, onProgress);
+  const merged = await inspectInput(output);
+  if (merged.video.width !== 1280 || merged.video.height !== 720 || merged.fps !== 30 ||
+    merged.video.pix_fmt !== 'yuv420p' || !!merged.audio !== audio || Math.abs(merged.duration - seconds) > 0.1) {
+    throw new MediaInputError(mediaErrors.output);
+  }
+}
+
+function runEncode(
+  args: string[], length: number, cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
+) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn('ffmpeg', args, { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const lines = createInterface({ input: child.stdout });

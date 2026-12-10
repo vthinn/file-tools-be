@@ -119,14 +119,28 @@ paths:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
     post:
-      summary: Gửi video để cắt, nén hoặc chuyển sang MP4
+      summary: Gửi video để cắt, nén, ghép hoặc chuyển sang MP4
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge] } }
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
         - { in: query, name: preset, schema: { enum: [quality, small] } }
-      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 2
+                  maxItems: 5
+                  items: { type: string, format: binary }
       responses: *upload
     delete:
       summary: Hủy job video

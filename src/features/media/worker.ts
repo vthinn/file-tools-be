@@ -4,9 +4,9 @@ import { UnrecoverableError, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
 import { cleanExpiredJobs } from '../job-runtime/storage';
-import { mediaErrors, MIN_TRIM_SECONDS } from './contract';
-import { checkOutput, encode, inspectInput, MediaInputError, wasCancelled } from './ffmpeg';
-import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE } from './jobs';
+import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
+import { checkOutput, encode, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
+import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
 import type { MediaData, MediaResult } from './jobs';
 
 const connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
@@ -21,22 +21,29 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   const { options } = job.data;
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
-    const input = await inspectInput(source, options.tool === 'convert-mp4' ? options.sourceFormat : undefined);
-    const seconds = options.tool === 'trim' ? Math.min(options.end, input.duration) - options.start : input.duration;
-    if (options.tool === 'trim' &&
-        (options.end > input.duration + 1 / input.fps || seconds < MIN_TRIM_SECONDS - 1e-9)) {
-      throw new MediaInputError(mediaErrors.range);
-    }
-    await job.updateProgress(0);
     const output = join(attempt, 'output.mp4');
-    await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, (value) => {
-      void job.updateProgress(value).catch(() => {});
-    });
-    if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
-    await checkOutput(output, seconds, input);
+    await job.updateProgress(0);
+    const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
+    let sources = [source];
+    if (options.tool === 'merge') {
+      const count = job.data.clipCount ?? 0;
+      if (!Number.isInteger(count) || count < 2 || count > MAX_MERGE_CLIPS) throw new UnrecoverableError('Invalid clip count');
+      sources = Array.from({ length: count }, (_, index) => join(dir, 'input', mergeClipName(index)));
+      await mergeVideos(sources, output, cancel, job.data.expiresAt, reportProgress);
+    } else {
+      const input = await inspectInput(source, options.tool === 'convert-mp4' ? options.sourceFormat : undefined);
+      const seconds = options.tool === 'trim' ? Math.min(options.end, input.duration) - options.start : input.duration;
+      if (options.tool === 'trim' &&
+          (options.end > input.duration + 1 / input.fps || seconds < MIN_TRIM_SECONDS - 1e-9)) {
+        throw new MediaInputError(mediaErrors.range);
+      }
+      await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, reportProgress);
+      if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+      await checkOutput(output, seconds, input);
+    }
     if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
-    const [before, after] = await Promise.all([stat(source), stat(output)]);
-    return { file: `${basename(attempt)}/output.mp4`, inputBytes: before.size, outputBytes: after.size };
+    const [inputs, after] = await Promise.all([Promise.all(sources.map(path => stat(path))), stat(output)]);
+    return { file: `${basename(attempt)}/output.mp4`, inputBytes: inputs.reduce((bytes, item) => bytes + item.size, 0), outputBytes: after.size };
   } catch (error) {
     await rm(attempt, { recursive: true, force: true });
     if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
@@ -49,7 +56,7 @@ worker.on('ready', () => console.info('Media worker ready'));
 worker.on('error', () => console.error('Media worker queue error'));
 
 function reap() {
-  void cleanExpiredJobs(MEDIA_DIR, VIDEO_SOURCE).catch(() => console.error('Media cleanup failed'));
+  void cleanExpiredJobs(MEDIA_DIR, [MERGE_MANIFEST, VIDEO_SOURCE]).catch(() => console.error('Media cleanup failed'));
 }
 reap();
 const timer = setInterval(reap, JOB_SWEEP);

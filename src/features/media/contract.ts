@@ -1,3 +1,4 @@
+export const MAX_MERGE_CLIPS = 5;
 export const MAX_VIDEO_BYTES = 250_000_000;
 export const MAX_VIDEO_SECONDS = 600;
 export const MIN_TRIM_SECONDS = 0.1;
@@ -14,6 +15,7 @@ export function mp4SourceFormat(name: string) {
 export type VideoOptions =
   | { tool: 'trim'; start: number; end: number }
   | { tool: 'compress'; preset: Preset }
+  | { tool: 'merge' }
   | { tool: 'convert-mp4'; sourceFormat: Mp4SourceFormat };
 
 export type VideoStatus = {
@@ -30,6 +32,7 @@ export function validRange(start: number, end: number) {
 }
 
 export const videoTools = {
+  merge: { title: 'Ghép Video', description: 'Ghép từ 2 đến 5 clip MP4 theo thứ tự bạn chọn.' },
   trim: { title: 'Cắt video MP4', description: 'Chọn mốc đầu và cuối để xuất một đoạn video.' },
   'convert-mp4': { title: 'Chuyển sang MP4', description: 'Đổi MOV, AVI, MKV hoặc WebM sang MP4 H.264/AAC.' },
   compress: { title: 'Nén video MP4', description: 'Chọn mức nén và so sánh dung lượng trước và sau.' },

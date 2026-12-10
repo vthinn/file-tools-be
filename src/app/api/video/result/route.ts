@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.mp4$/i.test(output) || await job.getState() !== 'completed') {
       return json({ error: 'Video chưa sẵn sàng để tải.' }, 409);
     }
-    const names = { trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
+    const names = { merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
     const name = names[job.data.options.tool];
     return await downloadFile(join(MEDIA_DIR, id, output), name, 'video/mp4');
   } catch (error) {

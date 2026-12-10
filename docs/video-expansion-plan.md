@@ -200,3 +200,18 @@ Trong checkout FE, chạy bài kiểm thử tải MP4 qua Workspace trên các f
 ```sh
 TEST_VIDEO_CONVERT_FIXTURES=/tmp/mediakit-conversion node --test tests/video-convert-workspace.mjs
 ```
+
+## 10. Chạy thử Ghép Video trên local
+
+Bật Ghép Video và Chuyển sang MP4 trên stack local.
+
+```sh
+VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1 yarn dev --build
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_merge.py http://127.0.0.1:3179 /tmp/mediakit-merge
+```
+
+Trong checkout FE, dùng các clip mẫu vừa tạo để kiểm tra kéo thả và MP4 tải xuống.
+
+```sh
+TEST_VIDEO_MERGE_FIXTURES=/tmp/mediakit-merge node --test tests/video-merge-workspace.mjs
+```

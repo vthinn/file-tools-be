@@ -9,7 +9,9 @@ import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
 import { MAX_VIDEO_BYTES, mediaErrors, mp4SourceFormat, validRange } from './contract';
 import type { VideoOptions } from './contract';
-import { MEDIA_DIR, VIDEO_SOURCE, mediaQueue, videoConvertEnabled } from './jobs';
+import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled } from './jobs';
+
+import { MergeUploadError, saveMergeClips } from './merge-upload';
 
 class UploadTooLarge extends Error {}
 
@@ -20,6 +22,7 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
     const sourceFormat = mp4SourceFormat(filename);
     return sourceFormat ? { tool, sourceFormat } : null;
   }
+  if (tool === 'merge') return { tool };
   if (tool === 'trim') {
     const startText = url.searchParams.get('start');
     const endText = url.searchParams.get('end');
@@ -35,6 +38,7 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
 }
 
 function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+  if (stored.tool === 'merge' || requested.tool === 'merge') return stored.tool === requested.tool;
   if (stored.tool !== 'convert-mp4' && requested.tool !== 'convert-mp4') return true;
   return stored.tool === 'convert-mp4' && requested.tool === 'convert-mp4' && stored.sourceFormat === requested.sourceFormat;
 }
@@ -51,9 +55,10 @@ export async function createMediaJob(request: Request) {
   if (options?.tool === 'convert-mp4' && !videoConvertEnabled()) {
     return json({ error: 'Chuyển sang MP4 chưa được bật.' }, 404);
   }
+  if (options?.tool === 'merge' && !videoMergeEnabled()) return json({ error: 'Ghép Video chưa được bật.' }, 404);
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
-  if (!request.body || (options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
-  if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES) {
+  if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
+  if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {
     return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
   }
 
@@ -82,31 +87,36 @@ export async function createMediaJob(request: Request) {
     const dir = join(MEDIA_DIR, id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     stage = await mkdtemp(join(dir, 'upload-'));
-    const source = join(stage, 'source.mp4');
-    let bytes = 0;
-    const limit = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        bytes += chunk.length;
-        if (bytes > MAX_VIDEO_BYTES) callback(new UploadTooLarge());
-        else callback(null, chunk);
-      },
-    });
-    const incoming = Readable.fromWeb(request.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>);
-    await pipeline(incoming, limit, createWriteStream(source, { flags: 'wx', mode: 0o600 }), { signal });
-    if (bytes < 12) return json({ error: mediaErrors.format }, 422);
-    const handle = await open(source);
-    try {
-      const header = Buffer.alloc(12);
-      await handle.read(header, 0, 12, 0);
-      const format = options.tool === 'convert-mp4' ? options.sourceFormat : 'mp4';
-      const valid = format === 'avi'
-        ? header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'AVI '
-        : format === 'mkv' || format === 'webm'
-          ? header.readUInt32BE(0) === 0x1a45dfa3
-          : header.toString('ascii', 4, 8) === 'ftyp';
-      if (!valid) return json({ error: options.tool === 'convert-mp4' ? mediaErrors.conversionFormat : mediaErrors.format }, 422);
-    } finally {
-      await handle.close();
+    if (options.tool === 'merge') {
+      const clipCount = await saveMergeClips(request, stage, signal);
+      await writeFile(join(stage, 'merge.json'), JSON.stringify({ clipCount }), { mode: 0o600 });
+    } else {
+      const source = join(stage, 'source.mp4');
+      let bytes = 0;
+      const limit = new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+          bytes += chunk.length;
+          if (bytes > MAX_VIDEO_BYTES) callback(new UploadTooLarge());
+          else callback(null, chunk);
+        },
+      });
+      const incoming = Readable.fromWeb(request.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>);
+      await pipeline(incoming, limit, createWriteStream(source, { flags: 'wx', mode: 0o600 }), { signal });
+      if (bytes < 12) return json({ error: mediaErrors.format }, 422);
+      const handle = await open(source);
+      try {
+        const header = Buffer.alloc(12);
+        await handle.read(header, 0, 12, 0);
+        const format = options.tool === 'convert-mp4' ? options.sourceFormat : 'mp4';
+        const valid = format === 'avi'
+          ? header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'AVI '
+          : format === 'mkv' || format === 'webm'
+            ? header.readUInt32BE(0) === 0x1a45dfa3
+            : header.toString('ascii', 4, 8) === 'ftyp';
+        if (!valid) return json({ error: options.tool === 'convert-mp4' ? mediaErrors.conversionFormat : mediaErrors.format }, 422);
+      } finally {
+        await handle.close();
+      }
     }
 
     await writeFile(join(stage, 'options.json'), JSON.stringify(options), { mode: 0o600 });
@@ -114,13 +124,16 @@ export async function createMediaJob(request: Request) {
       if (error.code !== 'EEXIST' && error.code !== 'ENOTEMPTY') throw error;
     });
     const persisted: VideoOptions = JSON.parse(await readFile(join(dir, 'input', 'options.json'), 'utf8'));
-    const expiresAt = (await stat(join(dir, VIDEO_SOURCE))).mtimeMs + JOB_TTL;
+    const inputName = persisted.tool === 'merge' ? MERGE_MANIFEST : VIDEO_SOURCE;
+    const expiresAt = (await stat(join(dir, inputName))).mtimeMs + JOB_TTL;
+    const manifest = persisted.tool === 'merge' ? JSON.parse(await readFile(join(dir, MERGE_MANIFEST), 'utf8')) : null;
     if (!sameConversion(persisted, options)) return json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
     if (expiresAt <= Date.now()) return json({ error: 'Phiên xử lý đã hết hạn.' }, 410);
     release = false;
-    await queue.add('convert', { expiresAt, session, options: persisted }, { jobId: id });
+    await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id });
     return json({ expiresAt }, 202);
   } catch (error) {
+    if (error instanceof MergeUploadError) return json({ error: error.message }, error.status);
     if (error instanceof UploadTooLarge) return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
     if (signal.reason?.name === 'TimeoutError') return json({ error: 'Upload quá thời gian cho phép.' }, 408);
     return unavailable();
