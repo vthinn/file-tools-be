@@ -396,3 +396,48 @@ Bộ nhớ là đỉnh cgroup quan sát được, gồm cache. Cột I/O ghi ch�
 Cả 20 lượt đều ở trạng thái `ready` và tải được MP4. Trên mẫu ngắn có chuyển động, hai preset nén cho tệp 2,03 MB và 0,41 MB từ nguồn 3,95 MB. Trên mẫu dài đã nén cao, hai preset tăng từ 6,02 MB lên 8,55 MB và 7,17 MB. Workspace hiển thị khi kết quả không giảm dung lượng.
 
 Giữ ngưỡng thử nghiệm hiện tại ở 250 MB, 600 giây, 1080p, 60 FPS và tối đa 5 clip cho mỗi lần ghép. Các phép đo chạm gần ngưỡng thời lượng và ngưỡng dung lượng/FPS trên hai mẫu riêng. Chưa đo mẫu nhiều chuyển động gần 600 giây, 250 MB và 60 FPS đồng thời hoặc hiệu năng trên VPS.
+
+## 14. Sprint 5 · Chạy thử bản Nén theo dung lượng mục tiêu
+
+Bật cờ trên backend local, rồi mở **Công cụ Video → Nén Video** ở frontend.
+
+```sh
+VIDEO_TARGET_COMPRESSION_ENABLED=1 VIDEO_REFRAME_ENABLED=1 VIDEO_EDITS_ENABLED=1 VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1 yarn dev --build
+```
+
+```sh
+# Backend
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_target.py http://127.0.0.1:3179
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_mp4.py http://127.0.0.1:3179
+
+# Frontend, dùng fixture MP4 lớn hơn 1 MB và nhỏ hơn 25 MB
+TEST_VIDEO_TARGET=/tmp/mediakit-vid09/mp4/nguon.mp4 node --test tests/video-target-workspace.mjs
+```
+
+Để lặp lại benchmark, dùng thư mục fixture VID-09 có `mp4/nguon.mp4` và `near-bytes.mp4`. Thêm `long.mp4` theo lệnh dưới đây. Bộ đo dùng thời gian upload đến sẵn sàng, RAM nhóm tiến trình lấy mẫu và số byte đọc/ghi thiết bị. So số byte thực tải với mức mục tiêu, rồi chạy `video_target.py` với đường dẫn từng clip để dùng `ffprobe` kiểm tra thời lượng.
+
+```sh
+docker exec -i file-tools-manual-media-worker-1 sh -s > /tmp/mediakit-vid09/long.mp4 <<'SH'
+set -e
+file=$(mktemp --suffix=.mp4)
+trap 'rm -f "$file"' EXIT
+ffmpeg -y -v error -f lavfi -i 'testsrc2=s=640x360:r=24:d=595' \
+  -f lavfi -i 'sine=frequency=440:duration=595' -c:v libx264 -threads 2 \
+  -preset ultrafast -crf 17 -pix_fmt yuv420p -c:a aac -movflags +faststart "$file"
+cat "$file"
+SH
+MEDIA_WORKER_CONTAINER=file-tools-manual-media-worker-1 python3 -u tests/video_benchmark.py \
+  http://127.0.0.1:3179 /tmp/mediakit-vid09 --target
+```
+
+### Kết quả Sprint 5 trên local
+
+| Mẫu | Nguồn (byte) | Mục tiêu (byte) | Kết quả (byte) | Thời lượng đầu ra | Giây xử lý | RAM lấy mẫu (MiB) | Byte thiết bị đọc / ghi |
+|---|---:|---:|---:|---|---:|---:|---:|
+| Clip ngắn | 3,953,311 | 1,000,000 | 973,917 | 4 giây | 1.38 | 375 | 0 / 0 |
+| Clip dài 640 × 360 | 181,538,991 | 25,000,000 | 23,214,185 | 595 giây | 21.14 | 339 | 0 / 35,577,856 |
+| Clip 1080p60 | 243,565,058 | 25,000,000 | 23,756,249 | 44 giây | 19.77 | 416 | 0 / 0 |
+
+Chrome thử tải và phát lại MP4 ở mức 1 MB, đối chiếu thời lượng với nguồn. Fixture dọc có metadata xoay giữ đúng hướng và nguồn không có tiếng vẫn không có audio. Đã thử mục tiêu thấp hơn ngân sách tối thiểu, bật/tắt cờ, token dùng lại, hủy trong cả hai lượt nén, quota chung, quyền tải và hết hạn trên stack QA. Cắt MP4 và hai preset cũ đều qua hồi quy.
+
+Các mẫu gần giới hạn kích thước, FPS và thời lượng được đo riêng. Giữ giới hạn thử nghiệm hiện tại và mức sàn bitrate để từ chối mục tiêu quá thấp. Cần bộ mẫu đa dạng hơn để chốt ngưỡng chất lượng cho một lượt công bố rộng hơn.

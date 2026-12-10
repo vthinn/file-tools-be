@@ -38,8 +38,8 @@ def request(session, token, route="", payload=None):
     return session.send("/api/video" + route, token, payload, "mau.mp4")
 
 
-def wait_for_job(session, token):
-    deadline = time.monotonic() + 60
+def wait_for_job(session, token, timeout=60):
+    deadline = time.monotonic() + timeout
     states = []
     while time.monotonic() < deadline:
         code, raw = request(session, token)

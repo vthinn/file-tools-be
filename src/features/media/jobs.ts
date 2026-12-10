@@ -23,4 +23,6 @@ export const videoMergeEnabled = () => process.env.VIDEO_MERGE_ENABLED === '1';
 
 export const videoEditsEnabled = () => process.env.VIDEO_EDITS_ENABLED === '1';
 
+export const videoTargetCompressionEnabled = () => process.env.VIDEO_TARGET_COMPRESSION_ENABLED === '1';
+
 export const videoReframeEnabled = () => process.env.VIDEO_REFRAME_ENABLED === '1';

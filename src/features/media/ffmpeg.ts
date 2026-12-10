@@ -1,9 +1,10 @@
 import { execFile, spawn } from 'node:child_process';
-import { access } from 'node:fs/promises';
+import { access, mkdtemp, rm, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors, reframeGeometry, VIDEO_FRAMES } from './contract';
-import type { Mp4SourceFormat, VideoOptions } from './contract';
+import type { Mp4SourceFormat, TargetCompression, VideoOptions } from './contract';
 
 const exec = promisify(execFile);
 
@@ -64,7 +65,7 @@ export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat)
     throw new MediaInputError(mediaErrors.limits);
   }
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
-  return { video, audio, audioCount: info.streams.filter(stream => stream.codec_type === 'audio').length,
+  return { video, audio, containerDuration, audioCount: info.streams.filter(stream => stream.codec_type === 'audio').length,
     duration, fps, rotation, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
 }
 
@@ -86,13 +87,21 @@ export async function checkOutput(path: string, seconds: number, input: Input, o
   const wrongConversion = (input.converting || options.tool === 'rotate') && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
     video?.width !== Math.ceil(expectedWidth / 2) * 2 || video?.height !== Math.ceil(expectedHeight / 2) * 2 ||
     video?.side_data_list?.some(data => !!data.rotation));
+  const target = options.tool === 'compress' && options.preset === 'target';
+  const inputAudioDuration = Number(input.audio?.duration);
+  const outputAudioDuration = Number(audio?.duration);
+  const wrongTarget = target && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
+    video?.side_data_list?.some(data => !!data.rotation) ||
+    (Number.isFinite(inputAudioDuration) &&
+      (!Number.isFinite(outputAudioDuration) || Math.abs(outputAudioDuration - inputAudioDuration) > 0.15)));
+  const durationTolerance = input.converting || target ? Math.max(0.1, 2 / input.fps) : Math.max(0.08, 1 / input.fps);
   const frame = options.tool === 'reframe' ? VIDEO_FRAMES[options.aspect] : undefined;
   const wrongFrame = frame && (video?.width !== frame.width || video?.height !== frame.height ||
     video.pix_fmt !== 'yuv420p' || video.sample_aspect_ratio !== '1:1' ||
     video.side_data_list?.some(data => !!data.rotation));
-  if (wrongFrame || wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
+  if (wrongTarget || wrongFrame || wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
       (options.tool !== 'mute' && input.audio && audio?.codec_name !== 'aac') ||
-      !Number.isFinite(duration) || Math.abs(duration - seconds) > Math.max(input.converting ? 0.1 : 0.08, (input.converting ? 2 : 1) / input.fps)) {
+      !Number.isFinite(duration) || Math.abs(duration - seconds) > durationTolerance) {
     throw new MediaInputError(mediaErrors.output);
   }
 }
@@ -149,6 +158,60 @@ export function encode(
   ];
 
   return runEncode(args, length, cancelPath, expiresAt, onProgress);
+}
+
+// Reserve room for the muxer and AAC, then check the finished file against the exact byte limit.
+export async function encodeTarget(
+  source: string, output: string, input: Input, options: TargetCompression,
+  cancelPath: string, deadline: number, onProgress: (value: number) => void,
+) {
+  const audioRate = input.audio ? 96_000 : 0;
+  let bitrate = Math.floor(options.targetBytes * 8 * 0.95 / input.containerDuration) - audioRate;
+  const minBitrate = 180_000;
+  const shortSide = Math.min(input.video.width, input.video.height);
+  const passDir = await mkdtemp(join(dirname(output), 'pass-'));
+  let progress = 0;
+  function report(value: number) {
+    if (value <= progress) return;
+    progress = value;
+    onProgress(value);
+  }
+
+  try {
+    for (let attempt = 0; attempt < 2 && bitrate >= minBitrate; attempt++) {
+      const bitsPerFrame = bitrate / input.fps;
+      const cap = bitsPerFrame >= 90_000 ? 1080 : bitsPerFrame >= 45_000 ? 720 : bitsPerFrame >= 19_000 ? 540 : 360;
+      const edge = Math.max(2, Math.floor(Math.min(shortSide, cap) / 2) * 2);
+      const landscape = input.rotated ? input.video.height >= input.video.width : input.video.width >= input.video.height;
+      const filter = landscape ? `scale=-2:${edge}` : `scale=${edge}:-2`;
+      const log = join(passDir, String(attempt));
+      const args = [
+        '-hide_banner', '-nostdin', '-v', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1',
+        '-protocol_whitelist', 'file', '-f', input.demuxer, '-threads', '2', '-i', source,
+        '-map', `0:${input.video.index}`, '-map_metadata', '-1', '-map_chapters', '-1',
+        '-filter_threads', '2', '-vf', filter, '-c:v', 'libx264', '-threads', '2',
+        '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough',
+        '-b:v', String(bitrate), '-passlogfile', log,
+      ];
+      if (Date.now() >= deadline || await wasCancelled(cancelPath)) break;
+      await runEncode([...args, '-pass', '1', '-an', '-f', 'null', '/dev/null'],
+        input.duration, cancelPath, deadline, value => report(Math.floor(value * 0.4)));
+      if (Date.now() >= deadline || await wasCancelled(cancelPath)) break;
+      const audio = input.audio ? ['-map', `0:${input.audio.index}`, '-c:a', 'aac', '-b:a', String(audioRate), '-ac', '2'] : ['-an'];
+      await runEncode([...args, '-pass', '2', ...audio, '-movflags', '+faststart',
+        '-fs', String(MAX_VIDEO_BYTES * 2), '-y', output],
+        input.duration, cancelPath, deadline, value => report(40 + Math.floor(value * 0.59)));
+      const { size } = await stat(output);
+      if (size <= options.targetBytes) return;
+      bitrate = Math.floor(bitrate * options.targetBytes / size * 0.90);
+    }
+    throw new MediaInputError(mediaErrors.target);
+  } catch (error) {
+    if (Date.now() >= deadline) throw new MediaInputError(mediaErrors.target);
+    throw error;
+  } finally {
+    await rm(passDir, { recursive: true, force: true });
+  }
 }
 
 export async function mergeVideos(

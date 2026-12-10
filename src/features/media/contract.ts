@@ -3,6 +3,14 @@ export const MAX_VIDEO_BYTES = 250_000_000;
 export const MAX_VIDEO_SECONDS = 600;
 export const MIN_TRIM_SECONDS = 0.1;
 
+export const BYTES_PER_MB = 1_000_000;
+
+export function validTargetBytes(bytes: number) {
+  return Number.isSafeInteger(bytes) && bytes >= BYTES_PER_MB && bytes <= MAX_VIDEO_BYTES;
+}
+
+export type TargetCompression = { tool: 'compress'; preset: 'target'; targetBytes: number };
+
 export type Preset = 'quality' | 'small';
 export const MP4_SOURCE_FORMATS = ['mp4', 'mov', 'avi', 'mkv', 'webm'] as const;
 export type Mp4SourceFormat = typeof MP4_SOURCE_FORMATS[number];
@@ -47,6 +55,7 @@ function evenOffset(value: number) {
 export type VideoOptions =
   | { tool: 'trim'; start: number; end: number }
   | { tool: 'compress'; preset: Preset }
+  | TargetCompression
   | ReframeOptions
   | { tool: 'merge' }
   | { tool: 'rotate'; degrees: RotationAngle }
@@ -84,6 +93,7 @@ export const presets = {
 export const mediaErrors = {
   format: 'Không đọc được MP4. Hãy chọn MP4 với video H.264 và âm thanh AAC nếu có.',
   conversionFormat: 'Video hỏng hoặc có định dạng, codec hoặc HDR chưa được hỗ trợ khi chuyển sang MP4.',
+  target: 'Không thể nén đủ thời lượng trong mức đã chọn. Hãy tăng dung lượng mục tiêu hoặc cắt ngắn video.',
   reframe: 'Tỷ lệ nguồn quá lớn để đổi khung hình an toàn.',
   limits: 'Video cần dài tối đa 10 phút, tối đa 1080p và 60 FPS.',
   range: 'Mốc cắt vượt quá thời lượng video hoặc đoạn cắt quá ngắn.',

@@ -130,7 +130,8 @@ paths:
         - { in: query, name: degrees, schema: { type: integer, enum: [90, 180, 270] }, description: Góc xoay theo chiều kim đồng hồ cho rotate. }
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
-        - { in: query, name: preset, schema: { enum: [quality, small] } }
+        - { in: query, name: preset, schema: { enum: [quality, small, target] } }
+        - { in: query, name: targetBytes, schema: { type: integer, minimum: 1000000, maximum: 250000000 }, description: Bắt buộc khi preset là target. }
       requestBody:
         required: true
         content:

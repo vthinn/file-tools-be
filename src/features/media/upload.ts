@@ -7,9 +7,9 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { MAX_VIDEO_BYTES, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import { MAX_VIDEO_BYTES, validTargetBytes, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
 import type { VideoAspect, VideoOptions } from './contract';
-import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled } from './jobs';
+import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled } from './jobs';
 
 import { MergeUploadError, saveMergeClips } from './merge-upload';
 
@@ -46,12 +46,24 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
   }
   if (tool === 'compress') {
     const preset = url.searchParams.get('preset');
+    const targets = url.searchParams.getAll('targetBytes');
+    if (preset === 'target') {
+      const targetBytes = Number(targets[0]);
+      return url.searchParams.getAll('preset').length === 1 && targets.length === 1 &&
+        /^[0-9]+$/.test(targets[0]) && validTargetBytes(targetBytes) ? { tool, preset, targetBytes } : null;
+    }
+    if (targets.length) return null;
     if (preset === 'quality' || preset === 'small') return { tool, preset };
   }
   return null;
 }
 
 function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+  if ((stored.tool === 'compress' && stored.preset === 'target') ||
+      (requested.tool === 'compress' && requested.preset === 'target')) {
+    return stored.tool === 'compress' && stored.preset === 'target' &&
+      requested.tool === 'compress' && requested.preset === 'target' && stored.targetBytes === requested.targetBytes;
+  }
   if (stored.tool === 'reframe' || requested.tool === 'reframe') {
     return stored.tool === 'reframe' && requested.tool === 'reframe' &&
       stored.aspect === requested.aspect && stored.mode === requested.mode &&
@@ -83,6 +95,10 @@ export async function createMediaJob(request: Request) {
     return json({ error: 'Xoay và Tắt tiếng Video chưa được bật.' }, 404);
   }
   if (options?.tool === 'reframe' && !videoReframeEnabled()) return json({ error: 'Đổi khung hình chưa được bật.' }, 404);
+  const target = options?.tool === 'compress' && options.preset === 'target' ? options : null;
+  if (target && !videoTargetCompressionEnabled()) {
+    return json({ error: 'Nén theo dung lượng mục tiêu chưa được bật.' }, 404);
+  }
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
   if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {
@@ -144,6 +160,9 @@ export async function createMediaJob(request: Request) {
       } finally {
         await handle.close();
       }
+      if (target && bytes <= target.targetBytes) {
+        return json({ error: 'Video đã vừa dung lượng mục tiêu. Bạn có thể dùng tệp gốc.' }, 422);
+      }
     }
 
     await writeFile(join(stage, 'options.json'), JSON.stringify(options), { mode: 0o600 });
@@ -157,7 +176,7 @@ export async function createMediaJob(request: Request) {
     if (!sameConversion(persisted, options)) return json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
     if (expiresAt <= Date.now()) return json({ error: 'Phiên xử lý đã hết hạn.' }, 410);
     release = false;
-    await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id });
+    await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id, ...(target ? { attempts: 1 } : {}) });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof MergeUploadError) return json({ error: error.message }, error.status);

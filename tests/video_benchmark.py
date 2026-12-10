@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 
 from job_session import JobSession
@@ -70,6 +71,9 @@ def measure(base, container, label, query, files):
     if state['state'] == 'ready':
         code, output = session.send('/api/video/result', key)
         assert code == 200 and output[4:8] == b'ftyp', (code, output[:100])
+        target = parse_qs(query).get('targetBytes')
+        if target:
+            assert len(output) == state['result']['outputBytes'] <= int(target[0]), state
         assert sorted(progress) == progress and all(0 <= item < 100 for item in progress), progress
     print(json.dumps({
         'case': label, 'state': state['state'], 'error': state.get('error'), 'seconds': elapsed,
@@ -116,6 +120,20 @@ def stress(base, directory, container):
     return all(results)
 
 
+def target_compression(base, directory, container):
+    cases = [
+        ('target-short', directory / 'mp4' / 'nguon.mp4', 1_000_000),
+        ('target-long', directory / 'long.mp4', 25_000_000),
+        ('target-1080p60', directory / 'near-bytes.mp4', 25_000_000),
+    ]
+    results = []
+    for label, source, target in cases:
+        query = f'tool=compress&preset=target&targetBytes={target}'
+        results.append(measure(base, container, label, query, [source]))
+    return all(results)
+
+
 if __name__ == '__main__':
-    benchmark = stress if '--stress' in sys.argv[3:] else main
+    benchmarks = {'--stress': stress, '--target': target_compression}
+    benchmark = benchmarks[sys.argv[3]] if len(sys.argv) > 3 else main
     sys.exit(0 if benchmark(sys.argv[1], Path(sys.argv[2]), os.environ['MEDIA_WORKER_CONTAINER']) else 1)

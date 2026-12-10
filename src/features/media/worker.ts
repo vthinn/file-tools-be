@@ -5,7 +5,7 @@ import Redis from 'ioredis';
 import { JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
 import { cleanExpiredJobs } from '../job-runtime/storage';
 import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
-import { checkOutput, encode, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
+import { checkOutput, encode, encodeTarget, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
 import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
 import type { MediaData, MediaResult } from './jobs';
 
@@ -14,11 +14,15 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   if (!job.id || !/^[a-f0-9]{64}$/.test(job.id) || Date.now() >= job.data.expiresAt) {
     throw new UnrecoverableError('Job expired or invalid');
   }
+  const { options } = job.data;
+  if (options.tool === 'compress' && options.preset === 'target' && job.attemptsStarted > 1) {
+    throw new UnrecoverableError(mediaErrors.output);
+  }
+  const deadline = Math.min(Date.now() + 5 * 60_000, job.data.expiresAt);
   const dir = join(MEDIA_DIR, job.id);
   const cancel = join(dir, 'cancelled');
   if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
   const source = join(dir, VIDEO_SOURCE);
-  const { options } = job.data;
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
     const output = join(attempt, 'output.mp4');
@@ -38,7 +42,11 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
           (options.end > input.duration + 1 / input.fps || seconds < MIN_TRIM_SECONDS - 1e-9)) {
         throw new MediaInputError(mediaErrors.range);
       }
-      await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, reportProgress);
+      if (options.tool === 'compress' && options.preset === 'target') {
+        await encodeTarget(source, output, input, options, cancel, deadline, reportProgress);
+      } else {
+        await encode(source, output, input, options, seconds, cancel, job.data.expiresAt, reportProgress);
+      }
       if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
       await checkOutput(output, seconds, input, options);
       if (options.tool === 'mute') inputHadAudio = !!input.audio;
