@@ -248,3 +248,151 @@ Trong checkout frontend, chạy bài kiểm thử Chrome với tệp mẫu để
 ```sh
 TEST_VIDEO_REFRAME=/tmp/mediakit-reframe/reframe.mp4 node --test tests/video-reframe-workspace.mjs
 ```
+
+## 13. VID-09 trên local
+
+### Tạo fixture và kiểm tra đầu ra
+
+Chạy từ backend khi API và media-worker test tay đã bật bốn cờ video. Các script dùng `ffprobe` và đọc điểm ảnh hoặc tín hiệu âm thanh để đối chiếu kết quả tải xuống.
+
+```sh
+VID09_DIR=/tmp/mediakit-vid09
+mkdir -p "$VID09_DIR"
+export COMPOSE_PROJECT_NAME=file-tools-manual
+for tool in mp4 convert merge edits reframe; do
+  python3 "tests/video_$tool.py" http://127.0.0.1:3179 "$VID09_DIR/$tool" || break
+done
+
+docker exec -i file-tools-manual-media-worker-1 sh -s > "$VID09_DIR/near.mp4" <<'SH'
+set -e
+file=$(mktemp --suffix=.mp4)
+trap 'rm -f "$file"' EXIT
+ffmpeg -y -v error -f lavfi -i 'color=c=navy:s=1920x1080:r=24:d=595' \
+  -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=595' \
+  -c:v libx264 -threads 2 -preset ultrafast -c:a aac -movflags +faststart "$file"
+cat "$file"
+SH
+```
+
+### Stack QA cho quota, hủy và hết hạn
+
+Dùng một Compose project riêng từ thư mục backend. File override dưới đây dùng lại image đã build cho local và chỉ khởi động các dịch vụ cần cho video, Word và mã mời.
+
+```sh
+VID09_DIR=/tmp/mediakit-vid09
+cat > "$VID09_DIR/compose.qa.yaml" <<'YAML'
+services:
+  api:
+    image: file-tools-manual-api
+    depends_on: !override
+      redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+  media-worker:
+    image: file-tools-manual-media-worker
+  word-worker:
+    image: file-tools-manual-word-worker
+YAML
+
+export COMPOSE_PROJECT_NAME=mediakit-vid09
+export COMPOSE_FILE="compose.yaml:compose.dev.yaml:$VID09_DIR/compose.qa.yaml"
+export FILE_TOOLS_API_PORT=3189 JOB_TTL_SECONDS=25 JOB_SWEEP_SECONDS=1 BETA_INVITES_REQUIRED=0
+export VIDEO_REFRAME_ENABLED=1 VIDEO_EDITS_ENABLED=1 VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1
+docker compose up -d --no-build --wait api media-worker word-worker
+python3 -m venv "$VID09_DIR/venv"
+"$VID09_DIR/venv/bin/pip" install python-docx pillow pymupdf
+"$VID09_DIR/venv/bin/python" tests/video_lifecycle.py http://127.0.0.1:3189 "$VID09_DIR"
+```
+
+Trong frontend, chạy các bài kiểm thử Chrome. Đặt `CHROME_PATH` nếu Playwright dùng Chrome đã cài trên máy. Ca hết hạn dùng stack 3189 và fixture vừa tạo.
+
+```sh
+VID09_DIR=/tmp/mediakit-vid09
+export TEST_VIDEO="$VID09_DIR/mp4/nguon.mp4" TEST_EXPIRY_API=http://127.0.0.1:3189
+export TEST_VIDEO_CONVERT_FIXTURES="$VID09_DIR/convert" TEST_VIDEO_MERGE_FIXTURES="$VID09_DIR/merge"
+export TEST_VIDEO_EDITS_FIXTURES="$VID09_DIR/edits" TEST_VIDEO_REFRAME="$VID09_DIR/reframe/reframe.mp4"
+node --test --test-concurrency=1 tests/tool-hub-workspace.mjs tests/video-*.mjs
+```
+
+Để kiểm tra mã mời thật, bật `BETA_INVITES_REQUIRED=1` và tắt `VIDEO_MERGE_ENABLED` ở API QA, khởi động frontend QA với `BETA_INVITES_REQUIRED=1` và `BACKEND_API_ORIGIN=http://127.0.0.1:3189`. Dùng một mã QA mới, truyền qua `TEST_BETA_CODE` cùng địa chỉ frontend QA qua `TEST_BETA_URL`, rồi chạy bài `invited visitor` trong `tests/video-regression.mjs`.
+
+### Benchmark
+
+Chạy tuần tự trên worker có TTL thông thường và để trống hàng đợi trước khi đo. File JSONL lưu thời gian từ lúc bắt đầu upload đến trạng thái cuối, bộ nhớ cgroup lấy mẫu, byte đầu vào/đầu ra và byte đọc/ghi thiết bị theo `io.stat`. Số byte thiết bị có thể bằng 0 khi Linux phục vụ từ cache hoặc chưa ghi xuống thiết bị trong khoảng lấy mẫu.
+
+```sh
+MEDIA_WORKER_CONTAINER=file-tools-manual-media-worker-1 \
+  python3 -u tests/video_benchmark.py http://127.0.0.1:3179 /tmp/mediakit-vid09 \
+  > /tmp/mediakit-vid09/benchmark.jsonl
+```
+
+Mẫu kiểm tra gần giới hạn dung lượng là 44 giây, 1080p60, có chuyển động và AAC. Tạo và đo trên worker local như sau.
+
+```sh
+VID09_DIR=/tmp/mediakit-vid09
+docker exec -i file-tools-manual-media-worker-1 sh -s > "$VID09_DIR/near-bytes.mp4" <<'SH'
+set -e
+file=$(mktemp --suffix=.mp4)
+trap 'rm -f "$file"' EXIT
+ffmpeg -y -v error -f lavfi -i 'testsrc2=s=1920x1080:r=60:d=44' \
+  -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=44' \
+  -c:v libx264 -threads 2 -preset ultrafast -b:v 44M -minrate 44M -maxrate 44M \
+  -bufsize 44M -x264-params nal-hrd=cbr:filler=1 -c:a aac -movflags +faststart "$file"
+cat "$file"
+SH
+MEDIA_WORKER_CONTAINER=file-tools-manual-media-worker-1 \
+  python3 -u tests/video_benchmark.py http://127.0.0.1:3179 "$VID09_DIR" --stress \
+  > "$VID09_DIR/stress.jsonl"
+```
+
+### Kết quả hồi quy ngày 10/12/2026
+
+| Ca | Kết quả trên local |
+|---|---|
+| QA-01 · Đầu vào | Từ chối tệp rỗng, giả đuôi, MP4 lỗi, codec không hỗ trợ và upload chunked quá 250 MB. Ghép 5 clip thành công, từ chối 6 clip và tổng thời lượng hơn 600 giây. |
+| QA-02 · Quota và đồng thời | Hai slot dùng chung giữa Word và video. Sáu yêu cầu Word gửi khi còn một slot chỉ có một yêu cầu được nhận. Word hoàn thành khi FFmpeg còn chạy. Một video chạy và một video chờ chiếm đủ slot, yêu cầu thứ ba trả `429`. Ca 12 lượt/giờ và tái sử dụng slot đều đạt. Ba lượt gửi từ Chrome qua proxy frontend với tệp 3,95 MB trả lần lượt `202`, `202`, `429`. |
+| QA-03 · Hủy và thử lại | Hủy khi chờ, khi FFmpeg đang encode và gần lúc kết thúc. Trạng thái và quyền tải khớp kết quả hủy, file encode dở được dọn. Gửi lại cùng token trả về job trước đó. |
+| QA-04 · Hết hạn và quyền tải | Chủ phiên tải được trước TTL. Phiên khác nhận `404` khi đọc, hủy hoặc tải job. Sau TTL 25 giây, API trả `410`, UI bỏ kết quả và worker dọn thư mục chứa dữ liệu nguồn/đầu ra. |
+| QA-05 · Chất lượng | Đạt luồng trim, hai preset nén, chuyển đổi, ghép clip ngang/dọc có tiếng và im lặng, xoay, tắt tiếng, cả sáu tổ hợp đổi khung. So khớp khung hình, hướng, kích thước và âm thanh bằng FFmpeg/ffprobe. |
+| QA-06 · Workspace | Chrome 158 kiểm tra desktop 1360 px và mobile 390 px, kéo thả, bàn phím, chỉ dẫn khi AVI không xem trước được, hai preset nén và tải MP4. Với mã mời thật, trang Đổi khung hình mở lại sau khi nhập mã. Khi tắt cờ Ghép, danh mục ẩn mục đó và URL trực tiếp trả `404`. |
+
+Định dạng chuyển đổi đã thử bằng fixture có âm thanh gồm MP4/H.264/AAC, MOV/H.264/AAC, AVI/MPEG-4 Part 2/MP3, MKV/H.264/Opus và WebM/VP9/Opus. Ca MOV im lặng có metadata xoay cũng đạt. Kết quả chuyển đổi có video H.264 `yuv420p` và AAC nếu nguồn có âm thanh.
+
+
+Ở một lượt gửi đồng thời trực tiếp tới API, Python `urllib` báo reset kết nối khi vẫn đang ghi tệp 3,95 MB. Ca đồng thời dùng tệp nhỏ nhận được `429` ổn định. Chrome qua frontend nhận đúng mã và thông báo quota với tệp 3,95 MB.
+
+### Kết quả benchmark
+
+Môi trường đo là macOS 15.7.7 ARM64, Docker Engine 29.10.1, FFmpeg 5.1.9. Mỗi container video có 2 CPU, giới hạn RAM 1 GiB và mỗi worker encode một job tại một thời điểm. Một số lượt đo trùng thời gian với hoạt động QA local.
+
+- **Ngắn** dùng MP4 1440 × 810, 30 FPS, 4 giây. Chuyển đổi dùng MOV 2 giây. Ghép dùng ba clip khác tỷ lệ, FPS và cấu hình âm thanh.
+- **Dài** dùng MP4 1080p24, 595 giây, cảnh tĩnh có AAC. Ghép thêm hai clip 1 giây, tổng 597 giây. Ca cắt lấy đoạn 1–594 giây.
+- **Dung lượng/FPS** dùng MP4 1080p60, có chuyển động và AAC, 44 giây với 243.565.058 byte.
+
+Bộ nhớ là đỉnh cgroup quan sát được, gồm cache. Cột I/O ghi chênh lệch bộ đếm thiết bị tại lúc lấy mẫu, có thể bao gồm ghi trễ từ lượt trước. Đầu vào và đầu ra là dung lượng tệp thực tế trên volume. Thời gian tính từ lúc bắt đầu upload đến khi API trả trạng thái cuối.
+
+| Thao tác | Mẫu | Giây | RAM MiB | Byte nguồn | Byte kết quả | Byte thiết bị đọc | Byte thiết bị ghi |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Cắt | Ngắn | 0.89 | 301 | 3953311 | 1370214 | 0 | 0 |
+| Nén giữ chất lượng | Ngắn | 1.29 | 302 | 3953311 | 2033200 | 0 | 0 |
+| Nén tệp nhỏ hơn | Ngắn | 1.13 | 269 | 3953311 | 406613 | 0 | 0 |
+| Xoay | Ngắn | 1.27 | 308 | 3953311 | 1969636 | 0 | 0 |
+| Tắt tiếng | Ngắn | 0.27 | 95 | 3953311 | 3914831 | 0 | 0 |
+| Giữ đủ hình 9:16 | Ngắn | 0.91 | 278 | 3953311 | 393004 | 0 | 0 |
+| Cắt đầy khung 9:16 | Ngắn | 1.14 | 281 | 3953311 | 800700 | 0 | 0 |
+| Chuyển sang MP4 | Ngắn | 0.25 | 101 | 88681 | 116284 | 0 | 0 |
+| Ghép | Ngắn | 0.66 | 262 | 27558 | 51161 | 0 | 0 |
+| Cắt | Dài | 80.53 | 466 | 6015300 | 13286665 | 0 | 21856256 |
+| Nén giữ chất lượng | Dài | 86.98 | 475 | 6015300 | 8548133 | 0 | 19324928 |
+| Nén tệp nhỏ hơn | Dài | 51.62 | 315 | 6015300 | 7165578 | 0 | 15122432 |
+| Xoay | Dài | 105.62 | 488 | 6015300 | 8548652 | 9953280 | 14790656 |
+| Tắt tiếng | Dài | 2.26 | 294 | 6015300 | 587469 | 28672 | 0 |
+| Giữ đủ hình 9:16 | Dài | 92.91 | 280 | 6015300 | 8097679 | 0 | 18178048 |
+| Cắt đầy khung 9:16 | Dài | 70.11 | 299 | 6015300 | 8091936 | 0 | 12709888 |
+| Chuyển sang MP4 | Dài | 85.08 | 469 | 6015300 | 8548133 | 0 | 13344768 |
+| Ghép | Dài | 66.77 | 324 | 6030699 | 8500882 | 0 | 16158720 |
+| Nén giữ chất lượng | Dung lượng/FPS | 42.23 | 618 | 243565058 | 60498028 | 315011072 | 17891328 |
+| Cắt đầy khung 9:16 | Dung lượng/FPS | 23.00 | 611 | 243565058 | 14623211 | 139264 | 60502016 |
+
+Cả 20 lượt đều ở trạng thái `ready` và tải được MP4. Trên mẫu ngắn có chuyển động, hai preset nén cho tệp 2,03 MB và 0,41 MB từ nguồn 3,95 MB. Trên mẫu dài đã nén cao, hai preset tăng từ 6,02 MB lên 8,55 MB và 7,17 MB. Workspace hiển thị khi kết quả không giảm dung lượng.
+
+Giữ ngưỡng thử nghiệm hiện tại ở 250 MB, 600 giây, 1080p, 60 FPS và tối đa 5 clip cho mỗi lần ghép. Các phép đo chạm gần ngưỡng thời lượng và ngưỡng dung lượng/FPS trên hai mẫu riêng. Chưa đo mẫu nhiều chuyển động gần 600 giây, 250 MB và 60 FPS đồng thời hoặc hiệu năng trên VPS.
