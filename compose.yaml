@@ -1,4 +1,34 @@
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-filetools}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-filetools_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-local-admin-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-filetools}
+      PGUSER: ${POSTGRES_ADMIN_USER:-filetools_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-local-admin-only}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-filetools_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-local-app-only}
+    entrypoint: ["sh", "/deploy/migrate.sh"]
+    volumes:
+      - ./deploy/postgres/migrate.sh:/deploy/migrate.sh:ro
+      - ./migrations:/migrations:ro
+    networks: [database]
+    depends_on:
+      postgres: {condition: service_healthy}
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
@@ -73,28 +103,155 @@ services:
     mem_limit: 512m
     cpus: 1
     pids_limit: 96
+  ocr-worker:
+    build:
+      context: .
+      target: ocr-worker
+    environment:
+      <<: *job-env
+      OCR_JOB_DIR: /data/ocr
+    volumes: [ocr-data:/data/ocr]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
+  pptx-worker:
+    build:
+      context: .
+      target: pptx-worker
+    environment:
+      <<: *job-env
+      PPTX_JOB_DIR: /data/pptx
+    volumes: [pptx-data:/data/pptx]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
+  docx-worker:
+    build:
+      context: .
+      target: docx-worker
+    environment:
+      <<: *job-env
+      DOCX_JOB_DIR: /data/docx
+    volumes: [docx-data:/data/docx]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
+  xlsx-worker:
+    build:
+      context: .
+      target: xlsx-worker
+    environment:
+      <<: *job-env
+      XLSX_JOB_DIR: /data/xlsx
+    volumes: [xlsx-data:/data/xlsx]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
+  scan-xlsx-worker:
+    profiles: [scan-xlsx]
+    build:
+      context: .
+      target: scan-xlsx-worker
+    environment:
+      <<: *job-env
+      SCAN_XLSX_JOB_DIR: /data/scan-xlsx
+    volumes: [scan-xlsx-data:/data/scan-xlsx]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
+  editable-pptx-worker:
+    profiles: [editable-pptx]
+    build:
+      context: .
+      target: editable-pptx-worker
+    environment:
+      <<: *job-env
+      EDITABLE_PPTX_JOB_DIR: /data/editable-pptx
+    volumes: [editable-pptx-data:/data/editable-pptx]
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 96
   api:
     build:
       context: .
       target: api
     environment:
       <<: *job-env
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-filetools}
+      PGUSER: ${POSTGRES_APP_USER:-filetools_app}
+      PGPASSWORD: ${POSTGRES_APP_PASSWORD:-local-app-only}
       MEDIA_JOB_DIR: /data/media
+      SCAN_XLSX_ENABLED: ${SCAN_XLSX_ENABLED:-0}
+      SCAN_XLSX_JOB_DIR: /data/scan-xlsx
+      XLSX_JOB_DIR: /data/xlsx
+      DOCX_JOB_DIR: /data/docx
+      EDITABLE_PPTX_ENABLED: ${EDITABLE_PPTX_ENABLED:-0}
+      EDITABLE_PPTX_JOB_DIR: /data/editable-pptx
+      PPTX_JOB_DIR: /data/pptx
+      OCR_JOB_DIR: /data/ocr
       PDF_JOB_DIR: /data/pdf
       PDF_KEY_DIR: /data/pdf-key
       PDF_STRONG_COMPRESSION: ${PDF_STRONG_COMPRESSION:-0}
       BETA_INVITES_REQUIRED: ${BETA_INVITES_REQUIRED:-0}
     volumes:
+      - scan-xlsx-data:/data/scan-xlsx
+      - xlsx-data:/data/xlsx
+      - docx-data:/data/docx
+      - editable-pptx-data:/data/editable-pptx
+      - pptx-data:/data/pptx
+      - ocr-data:/data/ocr
       - word-data:/data/jobs
       - media-data:/data/media
       - pdf-data:/data/pdf
       - pdf-key:/data/pdf-key
-    networks: [jobs, web]
+    networks: [jobs, web, database]
     depends_on:
+      migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
       word-worker: {condition: service_started}
       media-worker: {condition: service_started}
       pdf-worker: {condition: service_started}
+      xlsx-worker: {condition: service_started}
+      docx-worker: {condition: service_started}
+      pptx-worker: {condition: service_started}
+      ocr-worker: {condition: service_started}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
@@ -123,8 +280,10 @@ services:
       frontend: {condition: service_started}
 networks:
   jobs: {internal: true}
+  database: {internal: true}
   web: {}
 volumes:
+  postgres-data:
   redis-data:
   word-data:
   media-data:
@@ -132,3 +291,9 @@ volumes:
   pdf-key:
   caddy-data:
   caddy-config:
+  ocr-data:
+  pptx-data:
+  docx-data:
+  xlsx-data:
+  scan-xlsx-data:
+  editable-pptx-data:

@@ -1,0 +1,89 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { json, unavailable } from '../../../features/job-runtime/http';
+import { jobId, jobState } from '../../../features/job-runtime/queue';
+import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../../../features/job-runtime/quota';
+import { ownsJob, verifiedSession } from '../../../features/job-runtime/session';
+import { publishUpload } from '../../../features/job-runtime/storage';
+import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
+import { MAX_XLSX_SOURCE_BYTES } from '../../../features/pdf-xlsx/contract';
+import type { XlsxStatus } from '../../../features/pdf-xlsx/contract';
+import { SCAN_XLSX_DIR, scanXlsxEnabled, scanXlsxQueue, XLSX_DIR, xlsxQueue } from '../../../features/pdf-xlsx/jobs';
+
+export const runtime = 'nodejs';
+
+export async function POST(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const scan = params.get('mode') === 'scan';
+  const language = params.get('language') ?? 'vie';
+  if (scan && language !== 'vie' && language !== 'vie+eng') return json({ error: 'Ngôn ngữ OCR không hợp lệ.' }, 400);
+  if (scan && !scanXlsxEnabled()) return json({ error: 'OCR bảng scan chưa được bật.' }, 404);
+  const id = jobId(request);
+  const range = (new URL(request.url).searchParams.get('pages') ?? '').trim().replace(/\s*-\s*/g, '-');
+  if (range && !/^[1-9]\d{0,2}(?:-[1-9]\d{0,2})?$/.test(range)) {
+    return json({ error: 'Nhập một trang hoặc khoảng trang, ví dụ 2-5.' }, 400);
+  }
+  if (!id || !request.body) return json({ error: 'Tệp PDF không hợp lệ.' }, 400);
+  if (Number(request.headers.get('content-length')) > MAX_XLSX_SOURCE_BYTES) {
+    return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+  }
+
+  let reserved = false;
+  let stage: string | undefined;
+  let session: string | null = null;
+  const member = `${scan ? 'scanxlsx' : 'xlsx'}:${id}`;
+  try {
+    session = await verifiedSession(request);
+    if (!session) return json({ error: 'Phiên chưa được xác thực.' }, 401);
+    const queue = scan ? scanXlsxQueue() : xlsxQueue();
+    const previous = await queue.getJob(id);
+    if (previous) {
+      if (!await ownsJob(request, previous)) return json({ error: 'Không tìm thấy job.' }, 404);
+      if (previous.data.range !== range || (scan && (previous.data.language ?? 'vie') !== language)) return json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
+      return json({ expiresAt: previous.data.expiresAt }, 202);
+    }
+    const quota = await reserveUpload(session, member);
+    if (quota !== 0) return quotaResponse(quota);
+    reserved = true;
+    const input = await readUpload(request.body, uploadSignal(request), MAX_XLSX_SOURCE_BYTES);
+    if (!input.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return json({ error: 'Tệp không có định dạng PDF hợp lệ.' }, 422);
+    }
+    const dir = join(scan ? SCAN_XLSX_DIR : XLSX_DIR, id);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    stage = await mkdtemp(join(dir, 'upload-'));
+    const path = join(stage, 'source');
+    await writeFile(path, input, { flag: 'wx', mode: 0o600 });
+    const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
+    reserved = false;
+    await queue.add('convert', { range, expiresAt, session, ...(scan ? { language } : {}) }, { jobId: id, attempts: 1 });
+    return json({ expiresAt }, 202);
+  } catch (error) {
+    if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+    return unavailable();
+  } finally {
+    if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
+    if (reserved && session) await releaseUpload(session, member).catch(() => {});
+  }
+}
+
+export async function GET(request: Request) {
+  const scan = new URL(request.url).searchParams.get('mode') === 'scan';
+  if (scan && !scanXlsxEnabled()) return json({ error: 'OCR bảng scan chưa được bật.' }, 404);
+  const id = jobId(request);
+  if (!id) return json({ error: 'Không tìm thấy job.' }, 404);
+  try {
+    const job = await (scan ? scanXlsxQueue() : xlsxQueue()).getJob(id);
+    if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy job.' }, 404);
+    const state = jobState(job.data.expiresAt, await job.getState());
+    const status: XlsxStatus = { state, expiresAt: job.data.expiresAt };
+    if (state === 'failed') status.error = job.failedReason.startsWith('XLSX: ') ?
+      job.failedReason.slice(6) : 'Không thể tạo Excel từ PDF này.';
+    if (state === 'ready') {
+      status.tables = job.returnvalue.tables;
+      status.skipped = job.returnvalue.skipped;
+      status.review = job.returnvalue.review;
+    }
+    return json(status);
+  } catch { return unavailable(); }
+}

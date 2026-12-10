@@ -11,8 +11,8 @@ servers:
 paths:
   /api/health:
     get:
-      summary: Kiểm tra API và Redis
-      responses: { '200': { description: Sẵn sàng }, '503': { description: Redis không khả dụng } }
+      summary: Kiểm tra API, Redis và PostgreSQL
+      responses: { '200': { description: Sẵn sàng }, '503': { description: Dịch vụ lưu trữ không khả dụng } }
   /api/capabilities:
     get:
       summary: Tính năng có thể hiện trên giao diện
@@ -21,7 +21,7 @@ paths:
           description: Cấu hình công cụ
           content:
             application/json:
-              schema: { type: object, required: [pdfStrongCompression], properties: { pdfStrongCompression: { type: boolean } } }
+              schema: { type: object, required: [pdfStrongCompression, scanXlsx, editablePptx], properties: { pdfStrongCompression: { type: boolean }, scanXlsx: { type: boolean }, editablePptx: { type: boolean } } }
   /api/session:
     get:
       summary: Kiểm tra cookie phiên hiện có
@@ -30,9 +30,33 @@ paths:
     post:
       summary: Mở phiên local hoặc xác minh phiên beta
       responses: { '200': { description: Phiên sẵn sàng }, '401': { description: Cần mã mời } }
+  /api/quota:
+    get:
+      summary: Đọc quota hiện tại của phiên
+      security: [{ Cookie: [] }]
+      responses:
+        '200':
+          description: Số job hoạt động và lượt gửi còn lại trong cửa sổ trượt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activeUsed, activeLimit, hourlyRemaining, hourlyLimit]
+                properties:
+                  activeUsed: { type: integer }
+                  activeLimit: { type: integer }
+                  hourlyRemaining: { type: integer }
+                  hourlyLimit: { type: integer }
+        '401': { description: Phiên thiếu hoặc không hợp lệ }
+        '503': { description: Dịch vụ không khả dụng }
   /api/invite:
     post:
       summary: Đổi mã mời để nhận cookie phiên
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          description: Dùng lại cùng giá trị khi gửi lại cùng yêu cầu đổi mã
+          schema: { type: string, pattern: '^[a-f0-9]{64}$' }
       requestBody:
         required: true
         content:
@@ -108,6 +132,62 @@ paths:
       summary: Hủy job video
       security: [{ Cookie: [] }]
       responses: { '200': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền } }
+  /api/pdf-to-xlsx:
+    parameters:
+      - { $ref: '#/components/parameters/JobToken' }
+      - { in: query, name: mode, schema: { enum: [scan] }, description: Chọn OCR bảng scan khi thử nghiệm được bật. Bỏ tham số để trích bảng có lớp chữ. }
+    get: *status
+    post:
+      summary: Trích bảng có đường kẻ sang XLSX
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: pages, description: Một trang hoặc khoảng liên tục. Mặc định tất cả, schema: { type: string } }
+        - { in: query, name: language, description: Ngôn ngữ OCR khi mode=scan., schema: { enum: [vie, 'vie+eng'], default: vie } }
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+  /api/pdf-to-docx:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: *status
+    post:
+      summary: Chuyển PDF tối đa 30 MB và 15 trang sang Word chỉnh sửa được
+      security: [{ Cookie: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+  /api/pdf-to-pptx:
+    parameters:
+      - { $ref: '#/components/parameters/JobToken' }
+      - { in: query, name: mode, schema: { enum: [image, editable], default: image } }
+    get: *status
+    post:
+      summary: Chuyển PDF tối đa 30 MB sang PPTX. Chế độ chỉnh sửa tối đa 15 trang và cần bật cờ thử nghiệm
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: layout, schema: { enum: [wide, standard, portrait], default: wide } }
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+  /api/ocr:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get: *status
+    post:
+      summary: OCR tiếng Việt từ JPG, PNG hoặc PDF tối đa 20 MB
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: kind, required: true, schema: { enum: [image, pdf] } }
+        - { in: query, name: language, schema: { enum: [vie, 'vie+eng'], default: vie } }
+      requestBody: { $ref: '#/components/requestBodies/Binary' }
+      responses: *upload
+    delete:
+      summary: Hủy job OCR
+      security: [{ Cookie: [] }]
+      responses: { '200': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền }, '409': { description: Job đã kết thúc }, '410': { description: Job hết hạn } }
+  /api/ocr/result:
+    parameters: [{ $ref: '#/components/parameters/JobToken' }]
+    get:
+      summary: Tải TXT hoặc PDF tìm kiếm từ job OCR
+      security: [{ Cookie: [] }]
+      parameters:
+        - { in: query, name: format, schema: { enum: [txt, pdf], default: txt } }
+      responses: { '200': { description: Tệp OCR đính kèm }, '404': { description: Kết quả không tồn tại hoặc phiên không có quyền }, '409': { description: Không có kết quả sẵn sàng }, '410': { description: Job hết hạn } }
   /api/word/result: &download
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get:
@@ -119,6 +199,27 @@ paths:
         '409': { description: Chưa có kết quả }
         '410': { description: Job hết hạn }
   /api/office/result: *download
+  /api/pdf-to-pptx/result:
+    parameters:
+      - { $ref: '#/components/parameters/JobToken' }
+      - { in: query, name: mode, schema: { enum: [image, editable], default: image } }
+    get:
+      summary: Tải PPTX cùng chế độ đã gửi job
+      security: [{ Cookie: [] }]
+      responses: { '200': { description: Tệp PPTX đính kèm }, '404': { description: Job không tồn tại hoặc phiên không có quyền }, '409': { description: Chưa có kết quả }, '410': { description: Job hết hạn } }
+  /api/pdf-to-docx/result: *download
+  /api/pdf-to-xlsx/result:
+    parameters:
+      - { $ref: '#/components/parameters/JobToken' }
+      - { in: query, name: mode, schema: { enum: [scan] }, description: Dùng cùng chế độ đã gửi job }
+    get:
+      summary: Tải Excel
+      security: [{ Cookie: [] }]
+      responses:
+        '200': { description: Tệp XLSX đính kèm }
+        '404': { description: Job không tồn tại, chế độ chưa bật hoặc phiên không có quyền }
+        '409': { description: Chưa có kết quả }
+        '410': { description: Job hết hạn }
   /api/video/result: *download
   /api/pdf/result: *download
 components:

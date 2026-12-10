@@ -49,8 +49,15 @@ export async function POST(request: Request) {
       response.headers.set('Retry-After', '60');
       return response;
     }
-    const id = newSessionId();
-    const ttl = await redeemInvite(await readCode(request), id);
+    const code = await readCode(request);
+    const retryKey = request.headers.get('idempotency-key');
+    if (retryKey !== null && !/^[a-f0-9]{64}$/.test(retryKey)) {
+      return json({ error: 'Mã thử lại không hợp lệ.' }, 400);
+    }
+    const id = retryKey
+      ? createHash('sha256').update(`beta-redeem:${code}:${retryKey}`).digest('hex')
+      : newSessionId();
+    const ttl = await redeemInvite(code, id);
     if (!ttl) return json({ error: 'Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.' }, 403);
     const response = json({ ready: true });
     response.headers.set('Set-Cookie', sessionCookie(request, id, Math.floor(ttl / 1000)));

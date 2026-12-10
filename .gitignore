@@ -10,6 +10,7 @@ out/
 
 .env*
 !.env.vps.example
+!.env.example
 
 /public/pdfjs/
 

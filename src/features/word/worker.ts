@@ -16,10 +16,10 @@ const filters = { docx: 'writer', pptx: 'impress', xlsx: 'calc' } as const;
 
 function convert(input: string, attempt: string, expiresAt: number, options: OfficeOptions): Promise<void> {
   const profile = pathToFileURL(join(attempt, 'profile')).href;
-  const customExcel = options.format === 'xlsx' && (options.fitWidth || options.sheets.length > 0);
-  const executable = customExcel ? '/usr/bin/python3' : process.env.LIBREOFFICE_BIN ?? 'soffice';
+  const excel = options.format === 'xlsx';
+  const executable = excel ? '/usr/bin/python3' : process.env.LIBREOFFICE_BIN ?? 'soffice';
   const filter = `pdf:${filters[options.format]}_pdf_Export`;
-  const args = customExcel ? [
+  const args = excel ? [
     fileURLToPath(new URL('./calc_export.py', import.meta.url)), input, join(attempt, 'source.pdf'), profile,
     JSON.stringify(options),
   ] : [

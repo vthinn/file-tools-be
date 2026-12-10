@@ -1,6 +1,7 @@
 """Check invitation redemption and revocation against an isolated invite-required stack."""
 
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 import os
 import secrets
@@ -18,8 +19,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request(base, path, body=None, cookie="", token="", method=None):
+def request(base, path, body=None, cookie="", token="", method=None, retry_key=None):
     headers = {"Cookie": cookie, "X-Job-Token": token, "X-File-Name": "test.mp4" if path.startswith("/api/video") else "test.docx"}
+    if retry_key:
+        headers["Idempotency-Key"] = retry_key
     try:
         with build_opener(NoRedirect).open(Request(base + path, body, headers, method=method), timeout=10) as reply:
             return reply.status, reply.headers, reply.read()
@@ -82,12 +85,57 @@ def main(base):
     success, headers, _ = request(base, "/api/invite", expiring["code"].encode())
     assert success == 200
     expiring_cookie = headers["Set-Cookie"].split(";", 1)[0]
-    subprocess.run(["docker", "compose", "exec", "-T", "redis", "redis-cli", "PEXPIRE",
-                    "beta:invite:" + expiring["id"], "50"], check=True, stdout=subprocess.DEVNULL, timeout=10)
-    time.sleep(0.1)
+    sql(f"UPDATE beta_invites SET expires_at = CURRENT_TIMESTAMP - interval '1 second' WHERE id = '{expiring['id']}'")
     assert request(base, "/", cookie=expiring_cookie)[0] == 307
     assert request(base, "/api/invite", expiring["code"].encode())[0] == 403
-    print("PASS: five page gates, API gate, one-use race, existing session, revoke with known job token and expiry.")
+
+    retry = json.loads(cli("create", "1", "1"))
+    nonce = secrets.token_hex(32)
+    first = request(base, "/api/invite", retry["code"].encode(), retry_key=nonce)
+    assert first[0] == 200
+    cookie = first[1]["Set-Cookie"].split(";", 1)[0]
+    redis("DEL", "sessions:" + cookie.split("=", 1)[1])
+    assert request(base, "/api/session", cookie=cookie)[0] == 401
+    second = request(base, "/api/invite", retry["code"].encode(), retry_key=nonce)
+    assert second[0] == 200 and second[1]["Set-Cookie"].split(";", 1)[0] == cookie
+    assert json.loads(cli("status", retry["id"]))["remaining"] == 0
+
+    legacy_id = secrets.token_hex(8)
+    legacy_code = legacy_id + "." + secrets.token_urlsafe(24)
+    legacy_key = "beta:invite:" + legacy_id
+    legacy_session = secrets.token_hex(32)
+    redis("HSET", legacy_key, "digest", sha256(legacy_code.encode()).hexdigest(), "remaining", "1")
+    redis("EXPIRE", legacy_key, "180")
+    redis("SET", "sessions:" + legacy_session, "invite:" + legacy_id, "EX", "180")
+    assert request(base, "/api/session", cookie="xuong_tep_session=" + legacy_session)[0] == 401
+    assert import_invites()["inserted"] == 1
+    status = json.loads(cli("status", legacy_id))
+    redis_ttl = int(redis("TTL", legacy_key))
+    assert status["remaining"] == 1 and abs(status["ttlSeconds"] - redis_ttl) <= 2
+    assert request(base, "/api/session", cookie="xuong_tep_session=" + legacy_session)[0] == 200
+    assert request(base, "/api/invite", legacy_code.encode())[0] == 200
+    assert import_invites()["inserted"] == 0
+    assert json.loads(cli("status", legacy_id))["remaining"] == 0
+    cli("revoke", legacy_id)
+    assert import_invites()["inserted"] == 0
+    assert request(base, "/api/session", cookie="xuong_tep_session=" + legacy_session)[0] == 401
+    redis("DEL", legacy_key)
+    print("PASS: concurrent redemption, expiry, revocation, Redis session retry, and repeatable legacy import.")
+
+
+def redis(*args):
+    return subprocess.check_output(["docker", "compose", "exec", "-T", "redis", "redis-cli", *args],
+                                   text=True, timeout=15).strip()
+
+
+def sql(statement):
+    subprocess.run(["docker", "compose", "exec", "-T", "postgres", "psql", "-U", "filetools_admin", "-d",
+                    "filetools", "-v", "ON_ERROR_STOP=1", "-c", statement], check=True, timeout=15)
+
+
+def import_invites():
+    return json.loads(subprocess.check_output(["docker", "compose", "exec", "-T", "api", "npm", "run", "-s",
+                                               "beta:import", "--", "--apply"], text=True, timeout=15))
 
 
 if __name__ == "__main__":

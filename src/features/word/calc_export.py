@@ -53,17 +53,18 @@ def export(source, target, profile_url, options):
         if not selected or not selected <= visible:
             raise ValueError("Invalid visible sheet selection")
 
-        if options["sheets"]:
-            for index, sheet in enumerate(sheets, 1):
-                if index not in selected:
+        for index, sheet in enumerate(sheets, 1):
+            if index not in selected:
+                # Calc can print a hidden sheet when it has an explicit print area.
+                if sheet.getPrintAreas():
                     sheet.setPrintAreas(())
-                    if sheet.IsVisible:
-                        sheet.IsVisible = False
-                elif not sheet.getPrintAreas():
-                    cursor = sheet.createCursor()
-                    cursor.gotoStartOfUsedArea(False)
-                    cursor.gotoEndOfUsedArea(True)
-                    sheet.setPrintAreas((cursor.getRangeAddress(),))
+                if sheet.IsVisible:
+                    sheet.IsVisible = False
+            elif options["sheets"] and not sheet.getPrintAreas():
+                cursor = sheet.createCursor()
+                cursor.gotoStartOfUsedArea(False)
+                cursor.gotoEndOfUsedArea(True)
+                sheet.setPrintAreas((cursor.getRangeAddress(),))
 
         if options["fitWidth"]:
             styles = document.getStyleFamilies().getByName("PageStyles")

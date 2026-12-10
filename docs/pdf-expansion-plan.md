@@ -180,55 +180,63 @@ Kiểm thử Sprint 4 dùng Chrome và PDF.js để đo dấu trên PDF đã t�
 
 **Phụ thuộc.** PDF-00 và hợp đồng job server. **Nơi chạy.** Worker Tesseract.
 
-- [ ] Nhận JPG/PNG. Kiểm tra pixel giải mã trước xử lý. Thêm chế độ `vie` và `vie+eng`, chuẩn hóa hướng và nghiêng khi phù hợp, xuất TXT UTF-8.
-- [ ] Benchmark `tessdata_fast` và `tessdata_best` theo tỷ lệ lỗi ký tự, lỗi dấu và thời gian xử lý. Đặt lựa chọn mặc định theo kết quả trên tập nghiệm thu.
-- [ ] **Nghiệm thu.** TXT mở và chỉnh sửa được, giữ dấu tiếng Việt và đúng thứ tự đọc trên mẫu một cột. Tệp vượt giới hạn, ảnh mờ và timeout trả trạng thái có thể hiểu được. Báo chất lượng theo nhóm scan thay vì một số trung bình chung.
+- [x] Nhận JPG/PNG. Kiểm tra pixel giải mã trước xử lý. Thêm chế độ `vie` và `vie+eng`, chuẩn hóa EXIF và dùng Tesseract OSD cho ảnh, xuất TXT UTF-8.
+- [x] Benchmark `tessdata_fast` và `tessdata_best` theo tỷ lệ lỗi ký tự, lỗi dấu và thời gian xử lý. Đặt lựa chọn mặc định theo kết quả trên tập nghiệm thu.
+- [x] **Nghiệm thu.** TXT mở và chỉnh sửa được, giữ dấu tiếng Việt và đúng thứ tự đọc trên mẫu một cột. Tệp vượt giới hạn, ảnh mờ và timeout trả trạng thái có thể hiểu được. Báo chất lượng theo nhóm scan thay vì một số trung bình chung.
 
 ### PDF-13 — OCR PDF scan → TXT và PDF tìm kiếm được
 
 **Phụ thuộc.** PDF-12. **Nơi chạy.** Worker OCRmyPDF và Tesseract.
 
-- [ ] Phân loại từng trang có text, scan hoặc hỗn hợp. Giữ lớp text gốc ở trang điện tử, nhận dạng trang scan và xuất PDF có lớp text. Với một trang chứa cả text và vùng ảnh có chữ, đánh giá riêng hành vi bỏ sót trước khi công bố hỗ trợ.
-- [ ] Xuất TXT gồm cả text gốc lẫn text OCR theo thứ tự trang. Trích từ PDF kết quả hoặc ghép theo trang đã nhận dạng. Cập nhật tiến trình theo bước hoặc theo trang và ghi danh sách trang bị bỏ qua nếu xử lý một phần.
-- [ ] **Nghiệm thu.** PDF sau OCR giữ đúng trang và tìm được chữ có dấu. TXT chứa cả hai loại text ở tài liệu hỗn hợp. Hủy hoặc hết hạn dừng xử lý, chặn tải và dọn tệp tạm.
+- [x] Phân loại từng trang có text, scan hoặc hỗn hợp. Giữ lớp text gốc ở trang điện tử, nhận dạng trang scan và xuất PDF có lớp text. Với một trang chứa cả text và vùng ảnh có chữ, giữ lớp chữ gốc và báo trang bỏ qua. OCR vùng ảnh xen vào cùng trang nằm ngoài phạm vi hỗ trợ.
+- [x] Xuất TXT gồm cả text gốc lẫn text OCR theo thứ tự trang. Trích từ PDF kết quả hoặc ghép theo trang đã nhận dạng. Cập nhật tiến trình theo bước hoặc theo trang và ghi danh sách trang bị bỏ qua nếu xử lý một phần.
+- [x] **Nghiệm thu.** PDF sau OCR giữ đúng trang và tìm được chữ có dấu. TXT chứa cả hai loại text ở tài liệu hỗn hợp. Hủy hoặc hết hạn dừng xử lý, chặn tải và dọn tệp tạm.
+
+Nghiệm thu local dùng mẫu tổng hợp tiếng Việt rõ, ảnh JPG mờ/nghiêng và PDF hai trang gồm scan + chữ gốc. Cả ba đầu ra đạt 0% lỗi ký tự và lỗi dấu theo bộ mẫu. Fast và best đồng hạng về độ chính xác trên hai ảnh thử. Giữ fast vì nhanh hơn.
 
 ### PDF-14 — PDF → PPTX giữ hình thức
 
 **Phụ thuộc.** PDF-00 và renderer PDF đã được đối chiếu. **Nơi chạy.** Worker chuyển đổi.
 
-- [ ] Render mỗi trang bằng PDFium qua `pypdfium2` và tạo một slide bằng `python-pptx` theo đúng thứ tự. Dùng kích thước slide đồng nhất theo lựa chọn của người dùng, căn giữa trang và giữ tỷ lệ khi tài liệu có nhiều khổ.
-- [ ] Hiện nhãn **Mỗi trang là một ảnh trên slide** trước khi chạy. Chọn độ phân giải phù hợp và hạn chế dung lượng ảnh trong deck.
-- [ ] **Nghiệm thu.** PPTX mở được trong PowerPoint và LibreOffice Impress. Số slide, thứ tự, hướng và bố cục ảnh khớp bộ mẫu. Trang khác tỷ lệ được đặt đúng trong slide.
+- [x] Render mỗi trang bằng PDFium qua `pypdfium2` và tạo một slide bằng `python-pptx` theo đúng thứ tự. Dùng kích thước slide đồng nhất theo lựa chọn của người dùng, căn giữa trang và giữ tỷ lệ khi tài liệu có nhiều khổ.
+- [x] Hiện nhãn **Mỗi trang là một ảnh trên slide** trước khi chạy. Chọn độ phân giải phù hợp và hạn chế dung lượng ảnh trong deck.
+- [x] **Nghiệm thu local.** Mẫu tiếng Việt ba trang có bảng, ảnh màu, trang dọc, trang ngang và trang xoay 90°. Ba khổ slide 16:9, 4:3 và 3:4 giữ thứ tự, tỷ lệ và căn giữa. Sai lệch màu trung bình của ảnh nhúng so với bản render tham chiếu là 0,11–0,19%. LibreOffice Impress mở và xuất ngược PDF đủ ba slide. Chrome tải được PPTX.
+- [ ] Xác nhận mở bằng Microsoft PowerPoint trên máy có cài ứng dụng.
 
 ### PDF-15 — PDF → DOCX chỉnh sửa được
 
-**Phụ thuộc.** PDF-00 cho lựa chọn engine. PDF-13 cho đầu vào scan. **Nơi chạy.** Worker chuyển đổi.
+**Phụ thuộc.** PDF-00 cho lựa chọn engine. PDF-13 cung cấp cấu hình Tesseract tiếng Việt đã kiểm chứng. **Nơi chạy.** Worker chuyển đổi riêng.
 
-- [ ] Mở nội bộ trước cho PDF có lớp text với văn bản một cột và bảng phổ biến. Tái dựng heading, đoạn văn, ảnh và bảng cơ bản. Bắt đầu với `pdfplumber` và `python-docx` theo chế độ ưu tiên nội dung sửa được. Dùng `pdf2docx` làm đối chứng bố cục cho PDF có text và bảng có viền.
-- [ ] Thêm đầu vào scan sau khi có OCR. Công bố mức hỗ trợ tài liệu nhiều cột hoặc bố cục phức tạp dựa trên mẫu đã thử. Tách cấu hình self-hosted và adapter bên ngoài nếu cả hai được duyệt. Giữ engine đã chọn trong job khi thử lại để luồng local không tự chuyển sang gửi tệp ra ngoài.
-- [ ] **Nghiệm thu.** DOCX mở và sửa chữ được, giữ thứ tự đọc, dấu tiếng Việt và bảng trong phạm vi công bố. Kiểm tra riêng text gốc và scan. Engine bên ngoài chỉ dùng cho tệp người dùng sau khi chốt chính sách dữ liệu và có sự đồng ý phù hợp.
+- [x] Dùng `pdfplumber` và `python-docx` để tái dựng văn bản một cột, tiêu đề, đoạn văn, hình và bảng có viền. PDFium render vùng ảnh nguồn. Mức giới hạn 30 MB, 15 trang và 25 MB ảnh đầu ra.
+- [x] Trang chỉ có ảnh được xử lý với Tesseract `vie+eng` và xuất chữ thành đoạn Word. Không tái dựng bảng hoặc ảnh trang scan. Trang có lớp chữ gốc dùng luồng trích xuất text. Bố cục nhiều cột, bảng không viền và trang kết hợp text với vùng ảnh chứa chữ ngoài phạm vi bảo đảm. Luồng xử lý self-hosted.
+- [x] **Nghiệm thu local.** Mẫu hỗn hợp tiếng Việt giữ tiêu đề, thứ tự đoạn, sáu ô bảng và ảnh. Mẫu scan riêng và trang scan trong mẫu hỗn hợp khớp văn bản tham chiếu sau khi chuẩn hóa khoảng trắng. Đã sửa tiêu đề và ô bảng, lưu lại, mở và xuất PDF qua LibreOffice Writer. Kiểm tra quyền truy cập chéo phiên và tệp đầu vào sai.
+- [ ] Xác minh trên Microsoft Word desktop khi có môi trường phù hợp.
 
 ### PDF-16 — PDF → XLSX cho bảng có lớp text
 
-**Phụ thuộc.** PDF-00. Có thể thử nghiệm song song PDF-15. **Nơi chạy.** Worker trích bảng.
+**Nơi chạy.** Worker `xlsx-worker`, dùng pdfplumber và openpyxl theo kết quả benchmark.
 
-- [ ] Bắt đầu với `pdfplumber` và `openpyxl` cho bảng có đường kẻ và lớp text. Bảng không viền cần bước chọn vùng hoặc xác nhận lưới trước khi phát hành tự động. Cho chọn trang hoặc bảng. Xuất mỗi bảng thành sheet có tên ổn định và ghi nguồn trang cho người dùng đối chiếu.
-- [ ] Ghi kiểu ô rõ ràng. Giữ mã có số 0 ở đầu dưới dạng văn bản. Chỉ chuyển số, ngày khi nhận diện chắc chắn. Ghi nội dung trích xuất dưới dạng dữ liệu, kể cả khi nội dung bắt đầu bằng ký tự công thức. Với bảng nhiều trang, chỉ nối khi có đủ bằng chứng về cột và header.
-- [ ] **Nghiệm thu.** XLSX mở được, dữ liệu sửa được, chấm theo tỷ lệ ô đúng và cấu trúc hàng/cột trên bảng có viền và không viền. Khi bảng không được phát hiện hoặc quá phức tạp, hiển thị lỗi thay vì tạo workbook trống.
+- [x] Chọn một trang, khoảng liên tục hoặc cả tệp trong giới hạn 30 trang/lượt. Bảng văn bản có đường kẻ được xuất mỗi bảng một sheet. Sheet `Nguồn` ghi tên sheet, trang PDF, thứ tự bảng và kích thước.
+- [x] Ghi các ô trích xuất dưới dạng văn bản để giữ mã có số 0 ở đầu, dấu tiếng Việt và chuỗi trông như ngày hoặc công thức. Các bảng qua nhiều trang xuất riêng để đối chiếu.
+- [x] Kiểm thử ba bảng tiếng Việt 3×3 đạt 27/27 ô, đúng hàng/cột, giữ mã `000123` và `0019`, sửa và lưu được. Kiểm tra lỗi bảng không viền, phạm vi không hợp lệ và quyền tải giữa các phiên.
+- [ ] Bảng không viền, ô gộp phức tạp, nối bảng qua nhiều trang và nhận dạng bảng scan nằm ngoài bản tự động hiện tại.
 
 ### PDF-17 — PDF scan → XLSX
 
-**Phụ thuộc.** PDF-13 và PDF-16. **Phát hành.** Theo kết quả nghiệm thu bảng scan.
+**Phụ thuộc.** PDF-13 và PDF-16. **Trạng thái.** Đã chạy thử local dưới cờ `SCAN_XLSX_ENABLED=1` và profile Compose `scan-xlsx`. Cờ mặc định tắt.
 
-- [ ] Dùng bounding box của OCR và engine nhận diện bố cục để suy ra hàng/cột/ô. Giữ liên kết tới trang nguồn để rà soát ô có độ tin cậy thấp.
-- [ ] **Nghiệm thu.** Chấm ô đúng, sai dấu, sai dấu thập phân, số 0 đầu và dữ liệu bị dịch cột. Nếu mẫu quan trọng chưa đạt, giữ dưới cờ thử nghiệm và hướng người dùng về TXT/PDF có lớp text cho tài liệu đó.
+- [x] OpenCV dò đường kẻ và kiểm tra các cạnh lưới, Tesseract `vie` nhận dạng từng ô. Giữ dữ liệu dạng văn bản. Sheet `Nguồn` ghi trang gốc, sheet `Cần rà soát` ghi địa chỉ ô và độ tin cậy thấp.
+- [x] Nghiệm thu hai mẫu tổng hợp có lưới rõ: bản rõ và bản JPG mờ, nghiêng 1,9°. Mỗi mẫu đạt 12/12 ô, không sai 25 dấu theo thước đo và giữ đúng ba mã có số 0 đầu, ba chuỗi thập phân. Đã kiểm tra tài liệu không viền và quyền tải.
+- [ ] Đánh giá thêm tài liệu scan thực tế trước khi mở rộng beta. Bảng không viền, ô gộp và chữ nhiều dòng nằm ngoài phạm vi thử nghiệm; giao diện dẫn sang OCR TXT/PDF tìm kiếm.
 
 ### PDF-18 — PDF → PPTX chỉnh sửa đối tượng
 
-**Phụ thuộc.** PDF-00 và PDF-14. **Phát hành.** Theo kết quả benchmark.
+**Phụ thuộc.** PDF-00 và PDF-14. **Trạng thái.** Thử nghiệm local, cờ mặc định tắt.
 
-- [ ] Thử LibreOffice Impress PDF Import làm ứng viên đầu tiên để tái dựng chữ/ảnh/hình thành đối tượng PowerPoint. Kiểm tra riêng vì bảng PDF có thể thành các đường và hộp chữ. Kiểm tra font, thứ tự hiển thị, kích thước, ảnh trong suốt và khả năng sửa chữ.
-- [ ] **Nghiệm thu.** Có tiêu chí riêng cho mức đối tượng chỉnh sửa được và độ khớp hình thức. Cho người dùng chọn rõ giữa hai chế độ. Chỉ mở chế độ chỉnh sửa trên nhóm tài liệu đã qua nghiệm thu.
+- [x] Đối chiếu LibreOffice Impress PDF Import trên bộ mẫu mới. Hai slide mở được, nhưng bảng nguồn không trở thành bảng PowerPoint. Chế độ chỉnh sửa dùng pdfplumber để đọc chữ và lưới, PDFium để lấy ảnh có alpha, python-pptx để tạo hộp chữ, ảnh và bảng native.
+- [x] Giữ chế độ ảnh mặc định. Bật chế độ chỉnh sửa cho PDF có lớp chữ, tối đa 15 trang, không xoay/cắt đặc biệt và bảng lưới đều. Dùng DejaVu Sans, các hình vector ngoài bảng và thứ tự chồng phức tạp không nằm trong độ trung thực đã nghiệm thu.
+- [x] Hai trang tiếng Việt dọc và ngang giữ chữ có dấu, bảng 3×2 và hai ảnh riêng. Kiểm tra vị trí chữ khi xuất qua LibreOffice Impress, sửa rồi lưu lại hộp chữ và ô bảng, kiểm tra alpha ảnh và tải qua Chrome.
+- [ ] Kiểm chứng trong Microsoft PowerPoint desktop và mở rộng tập PDF thực tế trước khi bật rộng rãi.
 
 ## 4. Thứ tự giao theo sprint
 
@@ -244,6 +252,8 @@ Kiểm thử Sprint 4 dùng Chrome và PDF.js để đo dấu trên PDF đã t�
 | Mở rộng sau nghiệm thu | PDF-17, PDF-18 | XLSX từ bảng scan và PPTX chỉnh sửa đối tượng theo chất lượng đã đo. |
 
 ## 5. Kiểm thử và điều kiện phát hành chung
+
+Hồi quy chức năng và vòng đời local đã chạy qua hai repo. Báo cáo: `file-tools-backend/docs/full-regression-local.md`. Các kiểm tra phát hành trên thiết bị thật và VPS vẫn chờ.
 
 - [ ] **Đầu ra dùng được.** Mở lại PDF, xem từng trang mẫu; mở DOCX, XLSX, PPTX bằng ứng dụng đích; kiểm tra ảnh/ZIP đúng thứ tự. Dùng so sánh render cho trường hợp cần giữ hình thức và kiểm tra cấu trúc cho trường hợp cần chỉnh sửa.
 - [ ] **Chất lượng theo loại tệp.** OCR đo tỷ lệ lỗi ký tự và dấu tiếng Việt. DOCX đo thứ tự đọc và cấu trúc tài liệu. XLSX đo tỷ lệ ô đúng, kiểu dữ liệu và lỗi dịch hàng/cột. PPTX đo tỷ lệ slide đúng hình thức hoặc đối tượng sửa được theo từng chế độ. Chốt ngưỡng beta sau PDF-00 trên tập nghiệm thu riêng.

@@ -4,7 +4,7 @@
 
 - SPLIT-00, BE-01, FE-01 và BE-02 đã có mã trong hai repo Git local `file-tools-frontend` và `file-tools-backend`. Cả hai image chạy qua Caddy tại cổng thử 3180.
 - Repo gốc tiếp tục là bản tham chiếu trong đợt chuyển đổi. Chưa đưa hai repo lên remote và chưa chuyển traffic hoặc dữ liệu VPS.
-- BE-03 và đợt chuyển beta vẫn giữ trong backlog. Redis tiếp tục lưu mã mời ở bản tách local.
+- BE-03 đã triển khai và kiểm thử trên stack QA riêng ở cổng 3183. PostgreSQL giữ dữ liệu mã mời và Redis tiếp tục giữ phiên. Đợt chuyển VPS vẫn nằm trong backlog.
 
 ## 1. Kết quả cần đạt
 

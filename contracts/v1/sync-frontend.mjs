@@ -15,6 +15,10 @@ const files = [
   'src/features/word/contract.ts',
   'src/features/media/contract.ts',
   'src/features/pdf-server/contract.ts',
+  'src/features/ocr/contract.ts',
+  'src/features/pdf-pptx/contract.ts',
+  'src/features/pdf-docx/contract.ts',
+  'src/features/pdf-xlsx/contract.ts',
   'src/features/job-runtime/session-limits.ts',
 ];
 

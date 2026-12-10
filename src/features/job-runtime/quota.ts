@@ -5,7 +5,15 @@ import { wordQueue } from '../word/jobs';
 import { mediaQueue } from '../media/jobs';
 import { pdfQueue } from '../pdf-server/jobs';
 
-const queues = { word: wordQueue, video: mediaQueue, pdf: pdfQueue };
+import { ocrQueue } from '../ocr/jobs';
+
+import { editablePptxQueue, pptxQueue } from '../pdf-pptx/jobs';
+
+import { docxQueue } from '../pdf-docx/jobs';
+
+import { scanXlsxQueue, xlsxQueue } from '../pdf-xlsx/jobs';
+
+const queues = { word: wordQueue, video: mediaQueue, pdf: pdfQueue, ocr: ocrQueue, pptx: pptxQueue, editpptx: editablePptxQueue, docx: docxQueue, xlsx: xlsxQueue, scanxlsx: scanXlsxQueue };
 
 const HOUR = 60 * 60 * 1000;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
@@ -79,4 +87,20 @@ export function quotaResponse(result: number) {
   const response = json({ error: `Phiên này đã dùng ${SESSION_HOURLY_LIMIT} lượt gửi trong một giờ. Hãy thử lại sau.` }, 429);
   response.headers.set('Retry-After', String(Math.ceil(result / 1000)));
   return response;
+}
+
+export async function readSessionQuota(session: string) {
+  await reconcile(session);
+  const now = Date.now();
+  const redis = jobRedis();
+  const [activeUsed, hourlyUsed] = await Promise.all([
+    redis.zcount(activeKey(session), '(' + now, '+inf'),
+    redis.zcount(hourlyKey(session), '(' + now, '+inf'),
+  ]);
+  return {
+    activeUsed,
+    activeLimit: SESSION_ACTIVE_LIMIT,
+    hourlyRemaining: Math.max(0, SESSION_HOURLY_LIMIT - hourlyUsed),
+    hourlyLimit: SESSION_HOURLY_LIMIT,
+  };
 }

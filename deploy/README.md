@@ -24,6 +24,8 @@ docker compose --env-file .env.vps -f compose.yaml -f compose.vps.yaml ps
 
 Bản VPS luôn yêu cầu mã mời. Caddy lấy chứng chỉ HTTPS tự động và chỉ Caddy công bố cổng ra ngoài. Web, Redis và hai worker dùng mạng Docker. Dữ liệu Redis, chứng chỉ và hai thư mục job nằm trên volume riêng. Gỡ stack bằng `down` sẽ giữ các volume nếu không thêm `-v`.
 
+Xem [quy trình PostgreSQL và chuyển mã từ Redis](../docs/beta-postgres-cutover.md) trước khi nâng cấp một stack đã có mã mời.
+
 ## Cấp và thu hồi mã mời
 
 Tạo mã dùng được **1 lượt trong 7 ngày** cho mỗi người. CLI in mã một lần khi tạo và in riêng ID để quản lý. Có thể tạo một mã nhiều lượt bằng cách thay tham số đầu.
@@ -43,7 +45,7 @@ docker compose --env-file .env.vps -f compose.yaml -f compose.vps.yaml \
   exec -T api npm run -s beta:invite -- revoke ID
 ```
 
-Redis lưu dấu băm của mã, số lượt còn lại và hạn dùng. Lượt đổi được trừ nguyên tử. Khi số lượt về 0, các phiên đã cấp tiếp tục hoạt động đến khi mã hết hạn hoặc bị thu hồi. Thu hồi chặn truy cập ở lần yêu cầu kế tiếp. Hai công cụ PDF chạy trên máy người dùng, nên phiên thu hồi không thể đóng tab công cụ đã tải trước đó. Job server đã nhận vẫn theo vòng đời xử lý và dọn tệp hiện hành; API chặn phiên bị thu hồi tải kết quả.
+PostgreSQL lưu dấu băm của mã, số lượt còn lại và hạn dùng. Redis giữ phiên beta. Lượt đổi được trừ nguyên tử. Khi số lượt về 0, các phiên đã cấp tiếp tục hoạt động đến khi mã hết hạn hoặc bị thu hồi. Thu hồi chặn truy cập ở lần yêu cầu kế tiếp. Hai công cụ PDF chạy trên máy người dùng, nên phiên thu hồi không thể đóng tab công cụ đã tải trước đó. Job server đã nhận vẫn theo vòng đời xử lý và dọn tệp hiện hành; API chặn phiên bị thu hồi tải kết quả.
 
 ## Kiểm thử mã mời trước khi đưa lên VPS
 

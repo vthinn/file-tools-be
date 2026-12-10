@@ -1,0 +1,84 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { json, unavailable } from '../../../features/job-runtime/http';
+import { jobId, jobState } from '../../../features/job-runtime/queue';
+import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../../../features/job-runtime/quota';
+import { ownsJob, verifiedSession } from '../../../features/job-runtime/session';
+import { publishUpload } from '../../../features/job-runtime/storage';
+import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
+import { isPptxLayout, MAX_PPTX_SOURCE_BYTES } from '../../../features/pdf-pptx/contract';
+import type { PptxStatus } from '../../../features/pdf-pptx/contract';
+import { EDITABLE_PPTX_DIR, editablePptxEnabled, editablePptxQueue, PPTX_DIR, pptxQueue } from '../../../features/pdf-pptx/jobs';
+
+export const runtime = 'nodejs';
+
+export async function POST(request: Request) {
+  const mode = new URL(request.url).searchParams.get('mode') ?? 'image';
+  if (mode !== 'image' && mode !== 'editable') return json({ error: 'Chế độ chuyển đổi không hợp lệ.' }, 400);
+  const editable = mode === 'editable';
+  if (editable && !editablePptxEnabled()) return json({ error: 'PPTX chỉnh sửa chưa được bật.' }, 404);
+  const id = jobId(request);
+  const query = new URL(request.url).searchParams;
+  const layout = query.get('layout') ?? 'wide';
+  if (!id || !request.body || !isPptxLayout(layout)) return json({ error: 'Tệp hoặc khổ slide không hợp lệ.' }, 400);
+  if (Number(request.headers.get('content-length')) > MAX_PPTX_SOURCE_BYTES) {
+    return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+  }
+
+  let reserved = false;
+  let stage: string | undefined;
+  let session: string | null = null;
+  const member = `${editable ? 'editpptx' : 'pptx'}:${id}`;
+  try {
+    session = await verifiedSession(request);
+    if (!session) return json({ error: 'Phiên chưa được xác thực.' }, 401);
+    const queue = editable ? editablePptxQueue() : pptxQueue();
+    const previous = await queue.getJob(id);
+    if (previous) {
+      if (!await ownsJob(request, previous)) return json({ error: 'Không tìm thấy job.' }, 404);
+      if (previous.data.layout !== layout) return json({ error: 'Mã job đã được dùng.' }, 409);
+      return json({ expiresAt: previous.data.expiresAt }, 202);
+    }
+    const quota = await reserveUpload(session, member);
+    if (quota !== 0) return quotaResponse(quota);
+    reserved = true;
+    const input = await readUpload(request.body, uploadSignal(request), MAX_PPTX_SOURCE_BYTES);
+    if (!input.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return json({ error: 'Tệp không có định dạng PDF hợp lệ.' }, 422);
+    }
+    const dir = join(editable ? EDITABLE_PPTX_DIR : PPTX_DIR, id);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    stage = await mkdtemp(join(dir, 'upload-'));
+    const path = join(stage, 'source');
+    await writeFile(path, input, { flag: 'wx', mode: 0o600 });
+    const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
+    reserved = false;
+    await queue.add('convert', { layout, expiresAt, session }, { jobId: id, attempts: 1 });
+    return json({ expiresAt }, 202);
+  } catch (error) {
+    if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+    return unavailable();
+  } finally {
+    if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
+    if (reserved && session) await releaseUpload(session, member).catch(() => {});
+  }
+}
+
+export async function GET(request: Request) {
+  const mode = new URL(request.url).searchParams.get('mode') ?? 'image';
+  if (mode !== 'image' && mode !== 'editable') return json({ error: 'Chế độ chuyển đổi không hợp lệ.' }, 400);
+  const editable = mode === 'editable';
+  if (editable && !editablePptxEnabled()) return json({ error: 'PPTX chỉnh sửa chưa được bật.' }, 404);
+  const id = jobId(request);
+  if (!id) return json({ error: 'Không tìm thấy job.' }, 404);
+  try {
+    const job = await (editable ? editablePptxQueue() : pptxQueue()).getJob(id);
+    if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy job.' }, 404);
+    const state = jobState(job.data.expiresAt, await job.getState());
+    const status: PptxStatus = { state, expiresAt: job.data.expiresAt };
+    if (state === 'failed') status.error = job.failedReason.startsWith('PPTX: ') ?
+      job.failedReason.slice(6) : 'Không thể tạo PowerPoint từ PDF này.';
+    if (state === 'ready') status.slides = job.returnvalue.slides;
+    return json(status);
+  } catch { return unavailable(); }
+}

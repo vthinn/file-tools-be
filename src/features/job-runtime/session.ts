@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { betaRequired, inviteKey, validInviteId } from '../beta/invites';
+import { activeInvite, betaRequired, validInviteId } from '../beta/invites';
 import { jobRedis } from './queue';
 
 const COOKIE = 'xuong_tep_session';
@@ -18,7 +18,7 @@ export async function invitedSession(request: Request) {
   if (!id) return null;
   const invitation = await jobRedis().get(`sessions:${id}`);
   const invite = invitation?.startsWith('invite:') ? invitation.slice(7) : '';
-  return validInviteId(invite) && await jobRedis().exists(inviteKey(invite)) ? id : null;
+  return validInviteId(invite) && await activeInvite(invite) ? id : null;
 }
 
 export async function verifiedSession(request: Request) {

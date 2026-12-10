@@ -1,9 +1,25 @@
 services:
+  postgres:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set PostgreSQL admin password}
+  migrate:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set PostgreSQL admin password}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set PostgreSQL application password}
   redis:
     restart: unless-stopped
     mem_limit: 256m
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "160mb", "--maxmemory-policy", "noeviction"]
   word-worker:
+    restart: unless-stopped
+  xlsx-worker:
+    restart: unless-stopped
+  docx-worker:
+    restart: unless-stopped
+  pptx-worker:
+    restart: unless-stopped
+  ocr-worker:
     restart: unless-stopped
   media-worker:
     restart: unless-stopped
@@ -14,6 +30,7 @@ services:
     mem_limit: 768m
     environment:
       BETA_INVITES_REQUIRED: "1"
+      PGPASSWORD: ${POSTGRES_APP_PASSWORD:?Set PostgreSQL application password}
       BETA_SECURE_COOKIE: "1"
       BETA_TRUST_PROXY: "1"
   frontend:
