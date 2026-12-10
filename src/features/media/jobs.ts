@@ -14,3 +14,5 @@ export function mediaQueue() {
   const state = globalThis as typeof globalThis & { mediaQueue?: Queue<MediaData, MediaResult> };
   return state.mediaQueue ??= createJobQueue<MediaData, MediaResult>(MEDIA_QUEUE);
 }
+
+export const videoConvertEnabled = () => process.env.VIDEO_CONVERT_ENABLED === '1';

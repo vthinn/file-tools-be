@@ -119,10 +119,10 @@ paths:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
     post:
-      summary: Gửi MP4 để cắt hoặc nén
+      summary: Gửi video để cắt, nén hoặc chuyển sang MP4
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4] } }
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
         - { in: query, name: preset, schema: { enum: [quality, small] } }
@@ -131,7 +131,7 @@ paths:
     delete:
       summary: Hủy job video
       security: [{ Cookie: [] }]
-      responses: { '200': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền } }
+      responses: { '202': { $ref: '#/components/responses/Status' }, '404': { description: Job không tồn tại hoặc phiên không có quyền } }
   /api/pdf-to-xlsx:
     parameters:
       - { $ref: '#/components/parameters/JobToken' }

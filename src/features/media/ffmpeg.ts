@@ -3,7 +3,7 @@ import { access } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors } from './contract';
-import type { VideoOptions } from './contract';
+import type { Mp4SourceFormat, VideoOptions } from './contract';
 
 const exec = promisify(execFile);
 
@@ -11,6 +11,8 @@ type Stream = {
   index: number;
   codec_type: string;
   codec_name: string;
+  pix_fmt?: string;
+  color_transfer?: string;
   width: number;
   height: number;
   duration?: string;
@@ -23,22 +25,33 @@ type Probe = { streams: Stream[]; format: { duration: string; tags?: { major_bra
 
 export class MediaInputError extends Error {}
 
-async function probe(path: string): Promise<Probe> {
+async function probe(path: string, demuxer = 'mov'): Promise<Probe> {
   const { stdout } = await exec('ffprobe', [
-    '-v', 'error', '-protocol_whitelist', 'file', '-f', 'mov',
+    '-v', 'error', '-protocol_whitelist', 'file', '-f', demuxer,
     '-show_streams', '-show_format', '-of', 'json', path,
   ], { timeout: 10_000, maxBuffer: 512_000 });
   return JSON.parse(stdout);
 }
 
-export async function inspectInput(path: string) {
-  const info = await probe(path).catch(() => { throw new MediaInputError(mediaErrors.format); });
+const conversionInputs = {
+  mp4: { demuxer: 'mov', video: ['h264'], audio: ['aac'] },
+  mov: { demuxer: 'mov', video: ['h264'], audio: ['aac', 'pcm_s16le', 'pcm_s16be'] },
+  avi: { demuxer: 'avi', video: ['mpeg4'], audio: ['mp3', 'pcm_s16le'] },
+  mkv: { demuxer: 'matroska', video: ['h264', 'vp9'], audio: ['aac', 'opus'] },
+  webm: { demuxer: 'matroska', video: ['vp8', 'vp9'], audio: ['opus', 'vorbis'] },
+};
+
+export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat) {
+  const profile = sourceFormat ? conversionInputs[sourceFormat] : conversionInputs.mp4;
+  const formatError = sourceFormat ? mediaErrors.conversionFormat : mediaErrors.format;
+  const info = await probe(path, profile.demuxer).catch(() => { throw new MediaInputError(formatError); });
   const video = info.streams.find((stream) => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
   const audio = info.streams.find((stream) => stream.codec_type === 'audio');
   const brand = info.format.tags?.major_brand ?? '';
-  if (!video || video.codec_name !== 'h264' || (audio && audio.codec_name !== 'aac') ||
-      !/^(isom|iso[2-9]|mp4[12]|avc1|dash|M4V )$/.test(brand)) {
-    throw new MediaInputError(mediaErrors.format);
+  if (!video || !profile.video.includes(video.codec_name) || (audio && !profile.audio.includes(audio.codec_name)) ||
+      ((!sourceFormat || sourceFormat === 'mp4') && !/^(isom|iso[2-9]|mp4[12]|avc1|dash|M4V )$/.test(brand)) ||
+      (sourceFormat && ['smpte2084', 'arib-std-b67'].includes(video.color_transfer ?? ''))) {
+    throw new MediaInputError(formatError);
   }
   const containerDuration = Number(info.format.duration);
   const duration = Math.min(containerDuration, Number(video.duration ?? containerDuration));
@@ -50,7 +63,7 @@ export async function inspectInput(path: string) {
     throw new MediaInputError(mediaErrors.limits);
   }
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
-  return { video, audio, duration, fps, rotated: Math.abs(rotation) % 180 === 90 };
+  return { video, audio, duration, fps, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
 }
 
 type Input = Awaited<ReturnType<typeof inspectInput>>;
@@ -60,8 +73,13 @@ export async function checkOutput(path: string, seconds: number, input: Input) {
   const video = info.streams.find((stream) => stream.codec_type === 'video');
   const audio = info.streams.find((stream) => stream.codec_type === 'audio');
   const duration = Number(video?.duration ?? info.format.duration);
-  if (video?.codec_name !== 'h264' || (input.audio && audio?.codec_name !== 'aac') ||
-      !Number.isFinite(duration) || Math.abs(duration - seconds) > Math.max(0.08, 1 / input.fps)) {
+  const expectedWidth = input.rotated ? input.video.height : input.video.width;
+  const expectedHeight = input.rotated ? input.video.width : input.video.height;
+  const wrongConversion = input.converting && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
+    video?.width !== Math.ceil(expectedWidth / 2) * 2 || video?.height !== Math.ceil(expectedHeight / 2) * 2 ||
+    video?.side_data_list?.some(data => !!data.rotation));
+  if (wrongConversion || video?.codec_name !== 'h264' || (input.audio && audio?.codec_name !== 'aac') ||
+      !Number.isFinite(duration) || Math.abs(duration - seconds) > Math.max(input.converting ? 0.1 : 0.08, (input.converting ? 2 : 1) / input.fps)) {
     throw new MediaInputError(mediaErrors.output);
   }
 }
@@ -86,7 +104,7 @@ export function encode(
     ? `scale=${maxWidth}:${maxHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2` : even;
   const args = [
     '-hide_banner', '-nostdin', '-v', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1',
-    '-protocol_whitelist', 'file', '-f', 'mov', '-threads', '2',
+    '-protocol_whitelist', 'file', '-f', input.demuxer, '-threads', '2',
     ...(trim ? ['-ss', String(options.start)] : []),
     '-i', source,
     ...(trim ? ['-t', String(length)] : []),

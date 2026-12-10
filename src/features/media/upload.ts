@@ -7,15 +7,19 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { MAX_VIDEO_BYTES, mediaErrors, validRange } from './contract';
+import { MAX_VIDEO_BYTES, mediaErrors, mp4SourceFormat, validRange } from './contract';
 import type { VideoOptions } from './contract';
-import { MEDIA_DIR, VIDEO_SOURCE, mediaQueue } from './jobs';
+import { MEDIA_DIR, VIDEO_SOURCE, mediaQueue, videoConvertEnabled } from './jobs';
 
 class UploadTooLarge extends Error {}
 
-function optionsFrom(request: Request): VideoOptions | null {
+function optionsFrom(request: Request, filename: string): VideoOptions | null {
   const url = new URL(request.url);
   const tool = url.searchParams.get('tool');
+  if (tool === 'convert-mp4') {
+    const sourceFormat = mp4SourceFormat(filename);
+    return sourceFormat ? { tool, sourceFormat } : null;
+  }
   if (tool === 'trim') {
     const startText = url.searchParams.get('start');
     const endText = url.searchParams.get('end');
@@ -30,12 +34,25 @@ function optionsFrom(request: Request): VideoOptions | null {
   return null;
 }
 
+function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+  if (stored.tool !== 'convert-mp4' && requested.tool !== 'convert-mp4') return true;
+  return stored.tool === 'convert-mp4' && requested.tool === 'convert-mp4' && stored.sourceFormat === requested.sourceFormat;
+}
+
+function existingResponse(data: { options: VideoOptions; expiresAt: number }, options: VideoOptions) {
+  return sameConversion(data.options, options) ? json({ expiresAt: data.expiresAt }, 202)
+    : json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
+}
+
 export async function createMediaJob(request: Request) {
   const id = jobId(request);
   const filename = request.headers.get('x-file-name') ?? '';
-  const options = optionsFrom(request);
+  const options = optionsFrom(request, filename);
+  if (options?.tool === 'convert-mp4' && !videoConvertEnabled()) {
+    return json({ error: 'Chuyển sang MP4 chưa được bật.' }, 404);
+  }
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
-  if (!request.body || !/\.mp4$/i.test(filename)) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
+  if (!request.body || (options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES) {
     return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
   }
@@ -52,12 +69,12 @@ export async function createMediaJob(request: Request) {
     const existing = await queue.getJob(id);
     if (existing) {
       if (!await ownsJob(request, existing)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
-      return json({ expiresAt: existing.data.expiresAt }, 202);
+      return existingResponse(existing.data, options);
     }
     const quota = await reserveUpload(session, member);
     if (quota !== 0) {
       const duplicate = quota === -1 ? await queue.getJob(id) : null;
-      if (duplicate && await ownsJob(request, duplicate)) return json({ expiresAt: duplicate.data.expiresAt }, 202);
+      if (duplicate && await ownsJob(request, duplicate)) return existingResponse(duplicate.data, options);
       return quotaResponse(quota);
     }
     release = true;
@@ -81,7 +98,13 @@ export async function createMediaJob(request: Request) {
     try {
       const header = Buffer.alloc(12);
       await handle.read(header, 0, 12, 0);
-      if (header.toString('ascii', 4, 8) !== 'ftyp') return json({ error: mediaErrors.format }, 422);
+      const format = options.tool === 'convert-mp4' ? options.sourceFormat : 'mp4';
+      const valid = format === 'avi'
+        ? header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'AVI '
+        : format === 'mkv' || format === 'webm'
+          ? header.readUInt32BE(0) === 0x1a45dfa3
+          : header.toString('ascii', 4, 8) === 'ftyp';
+      if (!valid) return json({ error: options.tool === 'convert-mp4' ? mediaErrors.conversionFormat : mediaErrors.format }, 422);
     } finally {
       await handle.close();
     }
@@ -92,6 +115,7 @@ export async function createMediaJob(request: Request) {
     });
     const persisted: VideoOptions = JSON.parse(await readFile(join(dir, 'input', 'options.json'), 'utf8'));
     const expiresAt = (await stat(join(dir, VIDEO_SOURCE))).mtimeMs + JOB_TTL;
+    if (!sameConversion(persisted, options)) return json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
     if (expiresAt <= Date.now()) return json({ error: 'Phiên xử lý đã hết hạn.' }, 410);
     release = false;
     await queue.add('convert', { expiresAt, session, options: persisted }, { jobId: id });

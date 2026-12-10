@@ -21,7 +21,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   const { options } = job.data;
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
-    const input = await inspectInput(source);
+    const input = await inspectInput(source, options.tool === 'convert-mp4' ? options.sourceFormat : undefined);
     const seconds = options.tool === 'trim' ? Math.min(options.end, input.duration) - options.start : input.duration;
     if (options.tool === 'trim' &&
         (options.end > input.duration + 1 / input.fps || seconds < MIN_TRIM_SECONDS - 1e-9)) {
@@ -34,6 +34,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
     });
     if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
     await checkOutput(output, seconds, input);
+    if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
     const [before, after] = await Promise.all([stat(source), stat(output)]);
     return { file: `${basename(attempt)}/output.mp4`, inputBytes: before.size, outputBytes: after.size };
   } catch (error) {
