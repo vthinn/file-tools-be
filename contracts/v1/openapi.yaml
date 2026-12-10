@@ -122,7 +122,11 @@ paths:
       summary: Gửi video để cắt, nén, ghép, xoay, tắt tiếng hoặc chuyển sang MP4
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe] } }
+        - { in: query, name: aspect, schema: { enum: ['16:9', '9:16', '1:1'] } }
+        - { in: query, name: mode, schema: { enum: [fit, fill] } }
+        - { in: query, name: anchorX, schema: { type: number, minimum: 0, maximum: 1, default: 0.5 } }
+        - { in: query, name: anchorY, schema: { type: number, minimum: 0, maximum: 1, default: 0.5 } }
         - { in: query, name: degrees, schema: { type: integer, enum: [90, 180, 270] }, description: Góc xoay theo chiều kim đồng hồ cho rotate. }
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }

@@ -22,3 +22,5 @@ export const mergeClipName = (index: number) => `clip-${index}.mp4`;
 export const videoMergeEnabled = () => process.env.VIDEO_MERGE_ENABLED === '1';
 
 export const videoEditsEnabled = () => process.env.VIDEO_EDITS_ENABLED === '1';
+
+export const videoReframeEnabled = () => process.env.VIDEO_REFRAME_ENABLED === '1';

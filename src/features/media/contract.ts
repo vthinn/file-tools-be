@@ -15,9 +15,39 @@ export function mp4SourceFormat(name: string) {
 export const ROTATION_ANGLES = [90, 180, 270] as const;
 export type RotationAngle = typeof ROTATION_ANGLES[number];
 
+export const VIDEO_FRAMES = {
+  '16:9': { width: 1280, height: 720 },
+  '9:16': { width: 720, height: 1280 },
+  '1:1': { width: 720, height: 720 },
+} as const;
+
+export type VideoAspect = keyof typeof VIDEO_FRAMES;
+export type ReframeOptions = {
+  tool: 'reframe'; aspect: VideoAspect; mode: 'fit' | 'fill'; anchorX: number; anchorY: number;
+};
+
+export function reframeGeometry(sourceAspect: number, options: ReframeOptions) {
+  if (!Number.isFinite(sourceAspect) || sourceAspect <= 0) return null;
+  const { width, height } = VIDEO_FRAMES[options.aspect];
+  const fill = options.mode === 'fill';
+  const useWidth = fill ? sourceAspect <= width / height : sourceAspect >= width / height;
+  const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
+  const scaledWidth = useWidth ? width : even(height * sourceAspect);
+  const scaledHeight = useWidth ? even(width / sourceAspect) : height;
+  if (Math.max(scaledWidth, scaledHeight) > 4096) return null;
+  const left = evenOffset((scaledWidth - width) * (fill ? options.anchorX : 0.5));
+  const top = evenOffset((scaledHeight - height) * (fill ? options.anchorY : 0.5));
+  return { width, height, scaledWidth, scaledHeight, left, top };
+}
+
+function evenOffset(value: number) {
+  return Math.round(value / 2) * 2;
+}
+
 export type VideoOptions =
   | { tool: 'trim'; start: number; end: number }
   | { tool: 'compress'; preset: Preset }
+  | ReframeOptions
   | { tool: 'merge' }
   | { tool: 'rotate'; degrees: RotationAngle }
   | { tool: 'mute' }
@@ -37,6 +67,7 @@ export function validRange(start: number, end: number) {
 }
 
 export const videoTools = {
+  reframe: { title: 'Đổi khung hình', description: 'Chọn khung 16:9, 9:16 hoặc 1:1 cho video MP4.' },
   rotate: { title: 'Xoay Video', description: 'Xoay khung hình MP4 và giữ âm thanh.' },
   mute: { title: 'Tắt tiếng Video', description: 'Xóa các track âm thanh khỏi video MP4.' },
   merge: { title: 'Ghép Video', description: 'Ghép từ 2 đến 5 clip MP4 theo thứ tự bạn chọn.' },
@@ -53,6 +84,7 @@ export const presets = {
 export const mediaErrors = {
   format: 'Không đọc được MP4. Hãy chọn MP4 với video H.264 và âm thanh AAC nếu có.',
   conversionFormat: 'Video hỏng hoặc có định dạng, codec hoặc HDR chưa được hỗ trợ khi chuyển sang MP4.',
+  reframe: 'Tỷ lệ nguồn quá lớn để đổi khung hình an toàn.',
   limits: 'Video cần dài tối đa 10 phút, tối đa 1080p và 60 FPS.',
   range: 'Mốc cắt vượt quá thời lượng video hoặc đoạn cắt quá ngắn.',
   output: 'FFmpeg không xuất được MP4 đầy đủ trong giới hạn xử lý.',

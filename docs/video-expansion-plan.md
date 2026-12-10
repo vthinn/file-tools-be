@@ -228,3 +228,23 @@ Trong checkout FE, kiểm tra xem trước và tải MP4 bằng fixture vừa t�
 ```sh
 TEST_VIDEO_EDITS_FIXTURES=/tmp/mediakit-edits node --test tests/video-edits-workspace.mjs
 ```
+
+## 12. Chạy thử Đổi khung hình trên local
+
+Bật các công cụ video trên stack backend rồi mở **Công cụ Video → Đổi khung hình** ở frontend.
+
+```sh
+VIDEO_REFRAME_ENABLED=1 VIDEO_EDITS_ENABLED=1 VIDEO_MERGE_ENABLED=1 VIDEO_CONVERT_ENABLED=1 yarn dev --build
+```
+
+Trong terminal backend khác, tạo video mẫu và xác minh kích thước, âm thanh, viền, vùng cắt và metadata xoay.
+
+```sh
+COMPOSE_PROJECT_NAME=file-tools-manual python3 tests/video_reframe.py http://127.0.0.1:3179 /tmp/mediakit-reframe
+```
+
+Trong checkout frontend, chạy bài kiểm thử Chrome với tệp mẫu để kiểm tra xem trước, kéo vùng cắt và đọc lại MP4 đã tải.
+
+```sh
+TEST_VIDEO_REFRAME=/tmp/mediakit-reframe/reframe.mp4 node --test tests/video-reframe-workspace.mjs
+```

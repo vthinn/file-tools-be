@@ -7,9 +7,9 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { MAX_VIDEO_BYTES, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, validRange } from './contract';
-import type { VideoOptions } from './contract';
-import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled } from './jobs';
+import { MAX_VIDEO_BYTES, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import type { VideoAspect, VideoOptions } from './contract';
+import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled } from './jobs';
 
 import { MergeUploadError, saveMergeClips } from './merge-upload';
 
@@ -21,6 +21,15 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
   if (tool === 'convert-mp4') {
     const sourceFormat = mp4SourceFormat(filename);
     return sourceFormat ? { tool, sourceFormat } : null;
+  }
+  if (tool === 'reframe') {
+    const aspect = url.searchParams.get('aspect');
+    const mode = url.searchParams.get('mode');
+    const anchors = ['anchorX', 'anchorY'].map(name => url.searchParams.get(name) ?? '0.5');
+    const [anchorX, anchorY] = anchors.map(Number);
+    if (!aspect || !Object.hasOwn(VIDEO_FRAMES, aspect) || (mode !== 'fit' && mode !== 'fill') ||
+        anchors.some(value => !value.trim()) || ![anchorX, anchorY].every(value => value >= 0 && value <= 1)) return null;
+    return { tool, aspect: aspect as VideoAspect, mode, anchorX, anchorY };
   }
   if (tool === 'rotate') {
     const degrees = ROTATION_ANGLES.find(angle => String(angle) === url.searchParams.get('degrees'));
@@ -43,6 +52,11 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
 }
 
 function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+  if (stored.tool === 'reframe' || requested.tool === 'reframe') {
+    return stored.tool === 'reframe' && requested.tool === 'reframe' &&
+      stored.aspect === requested.aspect && stored.mode === requested.mode &&
+      stored.anchorX === requested.anchorX && stored.anchorY === requested.anchorY;
+  }
   if (stored.tool === 'rotate' || requested.tool === 'rotate') {
     return stored.tool === 'rotate' && requested.tool === 'rotate' && stored.degrees === requested.degrees;
   }
@@ -68,6 +82,7 @@ export async function createMediaJob(request: Request) {
   if ((options?.tool === 'rotate' || options?.tool === 'mute') && !videoEditsEnabled()) {
     return json({ error: 'Xoay và Tắt tiếng Video chưa được bật.' }, 404);
   }
+  if (options?.tool === 'reframe' && !videoReframeEnabled()) return json({ error: 'Đổi khung hình chưa được bật.' }, 404);
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
   if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {

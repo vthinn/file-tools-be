@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
-import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors } from './contract';
+import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors, reframeGeometry, VIDEO_FRAMES } from './contract';
 import type { Mp4SourceFormat, VideoOptions } from './contract';
 
 const exec = promisify(execFile);
@@ -12,6 +12,7 @@ type Stream = {
   codec_type: string;
   codec_name: string;
   pix_fmt?: string;
+  sample_aspect_ratio?: string;
   color_transfer?: string;
   width: number;
   height: number;
@@ -85,7 +86,11 @@ export async function checkOutput(path: string, seconds: number, input: Input, o
   const wrongConversion = (input.converting || options.tool === 'rotate') && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
     video?.width !== Math.ceil(expectedWidth / 2) * 2 || video?.height !== Math.ceil(expectedHeight / 2) * 2 ||
     video?.side_data_list?.some(data => !!data.rotation));
-  if (wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
+  const frame = options.tool === 'reframe' ? VIDEO_FRAMES[options.aspect] : undefined;
+  const wrongFrame = frame && (video?.width !== frame.width || video?.height !== frame.height ||
+    video.pix_fmt !== 'yuv420p' || video.sample_aspect_ratio !== '1:1' ||
+    video.side_data_list?.some(data => !!data.rotation));
+  if (wrongFrame || wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
       (options.tool !== 'mute' && input.audio && audio?.codec_name !== 'aac') ||
       !Number.isFinite(duration) || Math.abs(duration - seconds) > Math.max(input.converting ? 0.1 : 0.08, (input.converting ? 2 : 1) / input.fps)) {
     throw new MediaInputError(mediaErrors.output);
@@ -112,15 +117,27 @@ export function encode(
   const maxWidth = Math.min(width, landscape ? 1280 : 720);
   const maxHeight = Math.min(height, landscape ? 720 : 1280);
   const even = 'pad=ceil(iw/2)*2:ceil(ih/2)*2';
-  const filter = small && (maxWidth < width || maxHeight < height)
+  let filter = small && (maxWidth < width || maxHeight < height)
     ? `scale=${maxWidth}:${maxHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2` : even;
+  if (options.tool === 'reframe') {
+    const [numerator, denominator] = (input.video.sample_aspect_ratio ?? '').split(':').map(Number);
+    const sar = numerator > 0 && denominator > 0 ? numerator / denominator : 1;
+    const displayAspect = (width / height) * (input.rotated ? 1 / sar : sar);
+    const geometry = reframeGeometry(displayAspect, options);
+    if (!geometry) throw new MediaInputError(mediaErrors.reframe);
+    const { width: targetWidth, height: targetHeight, scaledWidth, scaledHeight, left, top } = geometry;
+    const position = options.mode === 'fill'
+      ? `crop=${targetWidth}:${targetHeight}:${left}:${top}`
+      : `pad=${targetWidth}:${targetHeight}:${-left}:${-top}:black`;
+    filter = `scale=${scaledWidth}:${scaledHeight},setsar=1,${position}`;
+  }
   const args = [
     '-hide_banner', '-nostdin', '-v', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1',
     '-protocol_whitelist', 'file', '-f', input.demuxer, '-threads', '2',
     ...(trim ? ['-ss', String(options.start)] : []),
     '-i', source,
     ...(trim ? ['-t', String(length)] : []),
-    '-map', `0:${input.video.index}`, ...(mute ? ['-an'] : options.tool === 'rotate' ? ['-map', '0:a?']
+    '-map', `0:${input.video.index}`, ...(mute ? ['-an'] : (options.tool === 'rotate' || options.tool === 'reframe') ? ['-map', '0:a?']
       : input.audio ? ['-map', `0:${input.audio.index}`] : []),
     '-map_metadata', '-1', '-map_chapters', '-1',
     ...(mute ? ['-c:v', 'copy'] : [
