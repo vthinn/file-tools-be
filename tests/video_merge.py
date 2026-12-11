@@ -87,6 +87,11 @@ def main(base, directory):
             return error.code, error.read()
 
     assert upload(clips[:1], secrets.token_hex(32))[0] == 400
+    bad_key = secrets.token_hex(32)
+    assert upload([clips[0], ("broken.mp4", b"not a valid MP4 clip")], bad_key)[0] == 202
+    failed, _ = wait_for_job(session, bad_key)
+    assert failed["state"] == "failed" and failed["errorCode"] == "VIDEO_FORMAT", failed
+    assert failed["errorParams"] == {"clipIndex": 2} and failed["error"].startswith("Clip 2 — "), failed
     accepted = upload([clips[2], clips[0], clips[1]], key)
     assert accepted[0] == 202, accepted
     assert upload([clips[2], clips[0], clips[1]], key) == accepted

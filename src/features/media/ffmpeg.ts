@@ -293,7 +293,7 @@ export async function mergeVideos(
   }
   const timelines = inputs.map(mergeTimeline);
   const duration = timelines.reduce((total, timeline) => total + timeline.duration, 0);
-  if (duration > MAX_VIDEO_SECONDS + 0.01) throw new MediaInputError('Tổng thời lượng ghép vượt quá 10 phút.');
+  if (duration > MAX_VIDEO_SECONDS + 0.01) throw new MediaInputError(mediaErrors.mergeDuration);
   const audio = inputs.some(input => input.audio);
   const filters: string[] = [];
   const segments: string[] = [];

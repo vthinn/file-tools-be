@@ -314,3 +314,4 @@ components:
               result: { type: object }
               error: { type: string }
               errorCode: { type: string }
+              errorParams: { $ref: '#/components/schemas/ApiError/properties/errorParams' }

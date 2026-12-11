@@ -75,6 +75,8 @@ export type VideoStatus = {
   expiresAt: number;
   progress?: number;
   error?: string;
+  errorCode?: string;
+  errorParams?: { clipIndex?: number; limitMinutes?: number };
   result?: { inputBytes: number; outputBytes: number; inputHadAudio?: boolean };
 };
 
@@ -108,6 +110,7 @@ export const mediaErrors = {
   target: 'Không thể nén đủ thời lượng trong mức đã chọn. Hãy tăng dung lượng mục tiêu hoặc cắt ngắn video.',
   reframe: 'Tỷ lệ nguồn quá lớn để đổi khung hình an toàn.',
   limits: 'Video cần dài tối đa 10 phút, tối đa 1080p và 60 FPS.',
+  mergeDuration: 'Tổng thời lượng ghép vượt quá 10 phút.',
   range: 'Mốc cắt vượt quá thời lượng video hoặc đoạn cắt quá ngắn.',
   output: 'FFmpeg không xuất được MP4 đầy đủ trong giới hạn xử lý.',
 } as const;
