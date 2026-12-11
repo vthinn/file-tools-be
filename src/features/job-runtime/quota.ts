@@ -82,9 +82,9 @@ export async function reserveUpload(session: string, member: string) {
 export function quotaResponse(result: number) {
   if (result === -1) return json({ error: 'Yêu cầu này đang được tiếp nhận. Hãy thử lại sau.' }, 409);
   if (result === -2) {
-    return json({ error: `Phiên này đã có ${SESSION_ACTIVE_LIMIT} job đang tải lên, chờ hoặc chạy. Hãy đợi một job kết thúc.` }, 429);
+    return json({ error: `Phiên này đã có ${SESSION_ACTIVE_LIMIT} job đang tải lên, chờ hoặc chạy. Hãy đợi một job kết thúc.`, errorCode: 'QUOTA_ACTIVE_LIMIT', errorParams: { limit: SESSION_ACTIVE_LIMIT } }, 429);
   }
-  const response = json({ error: `Phiên này đã dùng ${SESSION_HOURLY_LIMIT} lượt gửi trong một giờ. Hãy thử lại sau.` }, 429);
+  const response = json({ error: `Phiên này đã dùng ${SESSION_HOURLY_LIMIT} lượt gửi trong một giờ. Hãy thử lại sau.`, errorCode: 'QUOTA_HOURLY_LIMIT', errorParams: { limit: SESSION_HOURLY_LIMIT } }, 429);
   response.headers.set('Retry-After', String(Math.ceil(result / 1000)));
   return response;
 }

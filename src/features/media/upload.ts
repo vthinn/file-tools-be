@@ -113,7 +113,7 @@ export async function createMediaJob(request: Request) {
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
   if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {
-    return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
+    return json({ error: 'Tệp video vượt giới hạn 250 MB.', errorCode: 'VIDEO_TOO_LARGE', errorParams: { limitMB: MAX_VIDEO_BYTES / 1_000_000 } }, 413);
   }
 
   let stage: string | undefined;
@@ -191,7 +191,7 @@ export async function createMediaJob(request: Request) {
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof MergeUploadError) return json({ error: error.message }, error.status);
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: 'Tệp video vượt giới hạn 250 MB.', errorCode: 'VIDEO_TOO_LARGE', errorParams: { limitMB: MAX_VIDEO_BYTES / 1_000_000 } }, 413);
     if (signal.reason?.name === 'TimeoutError') return json({ error: 'Upload quá thời gian cho phép.' }, 408);
     return unavailable();
   } finally {

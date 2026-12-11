@@ -78,9 +78,17 @@ paths:
         '400': { description: Yêu cầu không hợp lệ }
         '401': { description: Phiên không hợp lệ }
         '409': { description: Mã job xung đột }
-        '413': { description: Vượt giới hạn byte }
+        '413':
+          description: Vượt giới hạn byte
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadError' }
         '422': { description: Tệp không hợp lệ }
-        '429': { description: Vượt quota }
+        '429':
+          description: Vượt quota
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadError' }
   /api/office:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
@@ -259,6 +267,16 @@ paths:
         '410': { description: Job hết hạn }
   /api/pdf/result: *download
 components:
+  schemas:
+    UploadError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        errorCode: { type: string, description: Mã lỗi tùy chọn để dịch trên giao diện }
+        errorParams:
+          type: object
+          additionalProperties: { type: integer }
   securitySchemes:
     Cookie: { type: apiKey, in: cookie, name: xuong_tep_session }
   parameters:
