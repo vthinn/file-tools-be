@@ -24,11 +24,12 @@ export async function GET(request: Request) {
     const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
     if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
     if (state === 'failed') {
-      status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? mediaErrors.output;
+      status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? (job.data.options.tool === 'merge' && (job.failedReason.startsWith('Clip ') || job.failedReason === 'Tổng thời lượng ghép vượt quá 10 phút.')
+        ? job.failedReason : job.data.options.tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output);
     }
     if (state === 'ready' && job.returnvalue) {
-      const { inputBytes, outputBytes } = job.returnvalue;
-      status.result = { inputBytes, outputBytes };
+      const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
+      status.result = { inputBytes, outputBytes, ...(inputHadAudio === undefined ? {} : { inputHadAudio }) };
     }
     return json(status);
   } catch {

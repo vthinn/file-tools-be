@@ -15,7 +15,8 @@
 	}
 
 	request_body {
-		max_size 250MB
+		# Allow 250 MB of video plus the API's 128 KiB of multipart overhead.
+		max_size 250131072
 	}
 
 	@api path /api /api/*

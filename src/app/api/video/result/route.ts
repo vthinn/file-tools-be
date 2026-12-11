@@ -1,8 +1,9 @@
 import { ownsJob } from '../../../../features/job-runtime/session';
 import { access } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { downloadFile, json, unavailable } from '../../../../features/job-runtime/http';
 import { jobId } from '../../../../features/job-runtime/queue';
+import { audioOutputs } from '../../../../features/media/contract';
 import { MEDIA_DIR, mediaQueue } from '../../../../features/media/jobs';
 
 export const runtime = 'nodejs';
@@ -15,12 +16,16 @@ export async function GET(request: Request) {
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy kết quả.' }, 404);
     if (Date.now() >= job.data.expiresAt) return json({ error: 'Tệp đã hết hạn.' }, 410);
     const output = job.returnvalue?.file;
+    const { options } = job.data;
+    const extension = options.tool === 'extract-audio' ? options.format : 'mp4';
     const cancelled = await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
-    if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.mp4$/i.test(output) || await job.getState() !== 'completed') {
+    if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.(mp4|mp3|wav)$/i.test(output) || basename(output) !== `output.${extension}` || await job.getState() !== 'completed') {
       return json({ error: 'Video chưa sẵn sàng để tải.' }, 409);
     }
-    const name = job.data.options.tool === 'trim' ? 'video-da-cat.mp4' : 'video-da-nen.mp4';
-    return await downloadFile(join(MEDIA_DIR, id, output), name, 'video/mp4');
+    const names = { reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4', merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
+    const file = options.tool === 'extract-audio'
+      ? audioOutputs[options.format] : { filename: names[options.tool], mime: 'video/mp4' };
+    return await downloadFile(join(MEDIA_DIR, id, output), file.filename, file.mime);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return json({ error: 'Tệp đã hết hạn.' }, 410);
     return unavailable();
