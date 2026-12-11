@@ -154,3 +154,32 @@ TEST_LOCALE_FIXTURES=/tmp/mediakit-i18n-sprint2 TEST_VIDEO=/tmp/mediakit-i18n-pi
   TEST_I18N_VIDEO=/tmp/mediakit-i18n-pilot.mp4 \
   node --test --test-concurrency=1 tests/localized-catalog.mjs tests/locale-workspace.mjs tests/tool-hub-workspace.mjs
 ```
+
+### Kết quả Sprint 3 trên local
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Workspace và tìm kiếm | Mở đủ 29 công cụ bằng tiếng Việt và tiếng Anh trên Chrome ở 1360 px và 390 px. Tìm được Ghép PDF bằng từ khóa có dấu, bỏ dấu và tiếng Anh. |
+| Trạng thái khi đổi ngôn ngữ | Ghép PDF giữ tệp và thứ tự. Nén Video giữ tệp, preset và token khi đang chờ hoặc đang xử lý. MP4 tải về đọc được. |
+| Mã mời | Phiên mới mặc định tiếng Việt. Mã sai trả `403 INVITE_INVALID`, đổi bản dịch ngay trên form. Mã hợp lệ mở đúng Workspace. Kiểm tra redirect giữ query `mode=editable`. |
+| Quota và lỗi tệp | Quota hoạt động dùng chung giữa các tab và quota theo giờ trả `429`, kèm thông số giới hạn. API từ chối header video vượt 250 MB bằng `413 VIDEO_TOO_LARGE`. Clip hỏng bị FFmpeg từ chối và giao diện hiển thị lỗi theo ngôn ngữ đang dùng. |
+| Hủy, quyền tải và hết hạn | Hủy job đang chờ và chặn tải sau hủy bằng `409`. Chủ phiên tải MP4 khi còn hạn, phiên khác nhận `404`. Sau TTL, nút tải biến mất, API trả `410 EXPIRED` và worker dọn thư mục tệp. |
+| Tương thích và fallback | API tiếp tục trả trường `error`. Playwright kiểm tra frontend với phản hồi chỉ có `error`, mã mới chưa nhận diện và lỗi kết nối. |
+| Kiểm tra kỹ thuật | Typecheck hai repo, kiểm tra đồng bộ contract API v1 và build frontend. |
+
+Chạy lại bộ hồi quy vòng đời từ repo frontend với một stack Compose **riêng** có tên `mediakit-i18n-qa`. Trong stack này, bật `BETA_INVITES_REQUIRED=1`, đặt `JOB_TTL_SECONDS=25`, `JOB_SWEEP_SECONDS=1` và chạy API, Redis, PostgreSQL cùng worker media. Trỏ frontend local thứ hai về API QA và bật mã mời ở frontend. Bộ test tạm dừng rồi tiếp tục hàng đợi media để kiểm tra quota và hủy job đang chờ.
+
+Dùng clip MP4 H.264 khoảng ba giây và tạo mã mời QA có ít nhất hai lượt. Ghi kết quả JSON của lệnh tạo mã vào tệp chỉ tài khoản hiện tại đọc được, ngoài repo. Phiên Chrome kiểm thử là 158.0.8127.108.
+
+```sh
+TEST_I18N_QA_URL=http://localhost:3019 \
+  TEST_I18N_QA_CONTAINER=mediakit-i18n-qa-media-worker-1 \
+  TEST_I18N_QA_VIDEO=/path/to/sample.mp4 \
+  TEST_I18N_QA_INVITE_FILE=/path/to/private-invite.json \
+  node --test tests/localized-job-lifecycle.mjs
+
+TEST_BASE_URL=http://localhost:3019 \
+  node --test --test-name-pattern=legacy tests/locale-workspace.mjs
+```
+
+Đặt `CHROME_PATH` nếu chạy bằng Chrome hệ thống thay cho Chromium của Playwright. Dùng lệnh ở phần Sprint 2 để chạy lại bộ danh mục với backend local đã bật đủ công cụ.

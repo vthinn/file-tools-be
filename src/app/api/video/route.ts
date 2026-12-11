@@ -46,7 +46,7 @@ export async function DELETE(request: Request) {
     const job = await mediaQueue().getJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
     const state = jobState(job.data.expiresAt, await job.getState());
-    if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.' }, 409);
+    if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);
     await writeFile(join(MEDIA_DIR, id, 'cancelled'), '', { mode: 0o600 });
     return json({ state: 'cancelled', expiresAt: job.data.expiresAt } satisfies VideoStatus, 202);
   } catch {

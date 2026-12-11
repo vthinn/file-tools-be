@@ -91,7 +91,7 @@ export async function DELETE(request: Request) {
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy job.' }, 404);
     const ttl = Math.floor(job.data.expiresAt - Date.now());
     if (ttl <= 0) return json({ error: 'Tệp đã hết hạn.' }, 410);
-    if (['completed', 'failed'].includes(await job.getState())) return json({ error: 'Job đã kết thúc.' }, 409);
+    if (['completed', 'failed'].includes(await job.getState())) return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);
     await jobRedis().set(cancelKey(id), '1', 'PX', ttl);
     return json({ state: 'cancelled', expiresAt: job.data.expiresAt });
   } catch { return unavailable(); }

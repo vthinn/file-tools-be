@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const job = await (editable ? editablePptxQueue() : pptxQueue()).getJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy job.' }, 404);
     if (Date.now() >= job.data.expiresAt) return json({ error: 'Tệp đã hết hạn.' }, 410);
-    if (await job.getState() !== 'completed') return json({ error: 'Không có kết quả để tải.' }, 409);
+    if (await job.getState() !== 'completed') return json({ error: 'Không có kết quả để tải.', errorCode: 'RESULT_UNAVAILABLE' }, 409);
     if (!/^attempt-[a-z0-9]+$/i.test(job.returnvalue.attempt)) return unavailable();
     return await downloadFile(join(editable ? EDITABLE_PPTX_DIR : PPTX_DIR, id, job.returnvalue.attempt, 'out.pptx'),
       'pdf-sang-powerpoint.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');

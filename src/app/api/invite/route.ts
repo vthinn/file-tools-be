@@ -37,7 +37,7 @@ async function readCode(request: Request) {
 
 export async function POST(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    return json({ error: 'Hãy nhập mã mời trên trang Xưởng Tệp.' }, 403);
+    return json({ error: 'Hãy nhập mã mời trên trang Xưởng Tệp.', errorCode: 'INVITE_WRONG_ORIGIN' }, 403);
   }
   try {
     if (await invitedSession(request)) return json({ ready: true });
@@ -45,20 +45,20 @@ export async function POST(request: Request) {
     const key = createHash('sha256').update(isIP(source) ? source : 'local').digest('hex');
     const attempts = Number(await jobRedis().eval(attempt, 1, `beta:attempt:${key}`));
     if (attempts > 20) {
-      const response = json({ error: 'Đã vượt số lần nhập mã. Hãy thử lại sau một phút.' }, 429);
+      const response = json({ error: 'Đã vượt số lần nhập mã. Hãy thử lại sau một phút.', errorCode: 'INVITE_RATE_LIMITED' }, 429);
       response.headers.set('Retry-After', '60');
       return response;
     }
     const code = await readCode(request);
     const retryKey = request.headers.get('idempotency-key');
     if (retryKey !== null && !/^[a-f0-9]{64}$/.test(retryKey)) {
-      return json({ error: 'Mã thử lại không hợp lệ.' }, 400);
+      return json({ error: 'Mã thử lại không hợp lệ.', errorCode: 'INVITE_RETRY_INVALID' }, 400);
     }
     const id = retryKey
       ? createHash('sha256').update(`beta-redeem:${code}:${retryKey}`).digest('hex')
       : newSessionId();
     const ttl = await redeemInvite(code, id);
-    if (!ttl) return json({ error: 'Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.' }, 403);
+    if (!ttl) return json({ error: 'Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.', errorCode: 'INVITE_INVALID' }, 403);
     const response = json({ ready: true });
     response.headers.set('Set-Cookie', sessionCookie(request, id, Math.floor(ttl / 1000)));
     return response;

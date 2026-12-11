@@ -62,7 +62,10 @@ paths:
         content:
           text/plain:
             schema: { type: string, maxLength: 128 }
-      responses: { '200': { description: Phiên beta sẵn sàng }, '403': { description: Mã không hợp lệ }, '429': { description: Vượt giới hạn thử } }
+      responses:
+        '200': { description: Phiên beta sẵn sàng }
+        '403': { $ref: '#/components/responses/ApiFailure' }
+        '429': { $ref: '#/components/responses/ApiFailure' }
   /api/word:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: &status
@@ -82,13 +85,13 @@ paths:
           description: Vượt giới hạn byte
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UploadError' }
+              schema: { $ref: '#/components/schemas/ApiError' }
         '422': { description: Tệp không hợp lệ }
         '429':
           description: Vượt quota
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UploadError' }
+              schema: { $ref: '#/components/schemas/ApiError' }
   /api/office:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
@@ -225,8 +228,8 @@ paths:
       responses:
         '200': { description: Tệp kết quả đính kèm }
         '404': { description: Job không tồn tại hoặc phiên không có quyền }
-        '409': { description: Chưa có kết quả }
-        '410': { description: Job hết hạn }
+        '409': { $ref: '#/components/responses/ApiFailure' }
+        '410': { $ref: '#/components/responses/ApiFailure' }
   /api/office/result: *download
   /api/pdf-to-pptx/result:
     parameters:
@@ -247,8 +250,8 @@ paths:
       responses:
         '200': { description: Tệp XLSX đính kèm }
         '404': { description: Job không tồn tại, chế độ chưa bật hoặc phiên không có quyền }
-        '409': { description: Chưa có kết quả }
-        '410': { description: Job hết hạn }
+        '409': { $ref: '#/components/responses/ApiFailure' }
+        '410': { $ref: '#/components/responses/ApiFailure' }
   /api/video/result:
     parameters:
       - { $ref: '#/components/parameters/JobToken' }
@@ -263,12 +266,12 @@ paths:
             audio/mpeg: { schema: { type: string, format: binary } }
             audio/wav: { schema: { type: string, format: binary } }
         '404': { description: Job không tồn tại hoặc phiên không có quyền }
-        '409': { description: Chưa có kết quả }
-        '410': { description: Job hết hạn }
+        '409': { $ref: '#/components/responses/ApiFailure' }
+        '410': { $ref: '#/components/responses/ApiFailure' }
   /api/pdf/result: *download
 components:
   schemas:
-    UploadError:
+    ApiError:
       type: object
       required: [error]
       properties:
@@ -288,6 +291,11 @@ components:
         application/octet-stream:
           schema: { type: string, format: binary }
   responses:
+    ApiFailure:
+      description: Lỗi yêu cầu, phiên hoặc kết quả
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
     Accepted:
       description: Đã nhận job
       content:
