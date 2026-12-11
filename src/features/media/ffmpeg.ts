@@ -17,6 +17,7 @@ type Stream = {
   color_transfer?: string;
   width: number;
   height: number;
+  start_time?: string;
   duration?: string;
   avg_frame_rate?: string;
   channels?: number;
@@ -75,7 +76,7 @@ export async function inspectInput(path: string, sourceFormat?: Mp4SourceFormat,
     throw new MediaInputError(mediaErrors.limits);
   }
   const rotation = video.side_data_list?.find((data) => data.rotation !== undefined)?.rotation ?? 0;
-  return { video, audio, containerDuration, audioCount: audioStreams.length,
+  return { video, audio, audioStreams, containerDuration,
     duration, fps, rotation, demuxer: profile.demuxer, converting: !!sourceFormat, rotated: Math.abs(rotation) % 180 === 90 };
 }
 
@@ -92,8 +93,10 @@ export async function checkOutput(path: string, seconds: number, input: Input, o
   const expectedHeight = swapped ? input.video.width : input.video.height;
   const wrongMute = options.tool === 'mute' && (audio || video?.width !== input.video.width ||
     video?.height !== input.video.height || (video.side_data_list?.find(data => data.rotation !== undefined)?.rotation ?? 0) !== input.rotation);
-  const wrongRotateAudio = options.tool === 'rotate' &&
-    info.streams.filter(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac').length !== input.audioCount;
+  const audioTracks = info.streams.filter(stream => stream.codec_type === 'audio');
+  const wrongEditAudio = (options.tool === 'rotate' || options.tool === 'reframe') &&
+    (audioTracks.length !== input.audioStreams.length || audioTracks.some((track, index) =>
+      track.codec_name !== 'aac' || track.channels !== input.audioStreams[index].channels));
   const wrongConversion = (input.converting || options.tool === 'rotate') && (video?.pix_fmt !== 'yuv420p' || (!input.audio && !!audio) ||
     video?.width !== Math.ceil(expectedWidth / 2) * 2 || video?.height !== Math.ceil(expectedHeight / 2) * 2 ||
     video?.side_data_list?.some(data => !!data.rotation));
@@ -109,7 +112,7 @@ export async function checkOutput(path: string, seconds: number, input: Input, o
   const wrongFrame = frame && (video?.width !== frame.width || video?.height !== frame.height ||
     video.pix_fmt !== 'yuv420p' || video.sample_aspect_ratio !== '1:1' ||
     video.side_data_list?.some(data => !!data.rotation));
-  if (wrongTarget || wrongFrame || wrongMute || wrongRotateAudio || wrongConversion || video?.codec_name !== 'h264' ||
+  if (wrongTarget || wrongFrame || wrongMute || wrongEditAudio || wrongConversion || video?.codec_name !== 'h264' ||
       (options.tool !== 'mute' && input.audio && audio?.codec_name !== 'aac') ||
       !Number.isFinite(duration) || Math.abs(duration - seconds) > durationTolerance) {
     throw new MediaInputError(mediaErrors.output);
@@ -160,6 +163,7 @@ export function encode(
 ) {
   const trim = options.tool === 'trim';
   const mute = options.tool === 'mute';
+  const preserveAudio = options.tool === 'rotate' || options.tool === 'reframe';
   const rotationFilter = options.tool === 'rotate'
     ? { 90: 'transpose=clock', 180: 'hflip,vflip', 270: 'transpose=cclock' }[options.degrees]
     : '';
@@ -190,13 +194,16 @@ export function encode(
     ...(trim ? ['-ss', String(options.start)] : []),
     '-i', source,
     ...(trim ? ['-t', String(length)] : []),
-    '-map', `0:${input.video.index}`, ...(mute ? ['-an'] : (options.tool === 'rotate' || options.tool === 'reframe') ? ['-map', '0:a?']
+    '-map', `0:${input.video.index}`, ...(mute ? ['-an'] : preserveAudio ? ['-map', '0:a?']
       : input.audio ? ['-map', `0:${input.audio.index}`] : []),
     '-map_metadata', '-1', '-map_chapters', '-1',
     ...(mute ? ['-c:v', 'copy'] : [
       '-filter_threads', '2', '-vf', rotationFilter ? `${rotationFilter},${filter}` : filter,
       '-c:v', 'libx264', '-threads', '2', '-preset', 'fast', '-crf', trim ? '18' : small ? '30' : '21',
-      '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-c:a', 'aac', '-b:a', small ? '96k' : '160k', '-ac', '2',
+      '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough',
+      ...(preserveAudio ? input.audioStreams.flatMap((track, index) =>
+        track.codec_name === 'aac' ? [`-c:a:${index}`, 'copy'] : [`-c:a:${index}`, 'aac', `-b:a:${index}`, '160k'])
+        : ['-c:a', 'aac', '-b:a', small ? '96k' : '160k', '-ac', '2']),
     ]),
     '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
   ];
@@ -258,6 +265,19 @@ export async function encodeTarget(
   }
 }
 
+function mergeTimeline(input: Input) {
+  if (!input.audio) return { duration: input.duration, videoDelay: 0, audioDelay: 0 };
+  const videoStart = Number(input.video.start_time ?? 0);
+  const audioStart = Number(input.audio.start_time ?? 0);
+  const offset = Number.isFinite(videoStart) && Number.isFinite(audioStart) ? videoStart - audioStart : 0;
+  const videoDelay = Math.max(0, offset);
+  const audioDelay = Math.max(0, -offset);
+  const audioDuration = Number(input.audio.duration);
+  const audioEnd = Number.isFinite(audioDuration) ? audioDelay + audioDuration : input.containerDuration;
+  const duration = Math.min(input.containerDuration, Math.max(videoDelay + input.duration, audioEnd));
+  return { duration, videoDelay, audioDelay };
+}
+
 export async function mergeVideos(
   sources: string[], output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
 ) {
@@ -271,23 +291,36 @@ export async function mergeVideos(
       throw new MediaInputError(`Clip ${index + 1} — ${error.message}`);
     }
   }
-  const duration = inputs.reduce((total, input) => total + input.duration, 0);
+  const timelines = inputs.map(mergeTimeline);
+  const duration = timelines.reduce((total, timeline) => total + timeline.duration, 0);
   if (duration > MAX_VIDEO_SECONDS + 0.01) throw new MediaInputError('Tổng thời lượng ghép vượt quá 10 phút.');
   const audio = inputs.some(input => input.audio);
   const filters: string[] = [];
   const segments: string[] = [];
-  let seconds = 0;
+  const mergeFps = 30;
+  const totalFrames = Math.max(inputs.length, Math.round(duration * mergeFps));
+  const seconds = totalFrames / mergeFps;
+  let elapsed = 0;
+  let startFrame = 0;
   for (const [index, input] of inputs.entries()) {
-    const length = Math.max(1, Math.round(input.duration * 30)) / 30;
-    seconds += length;
-    filters.push(`[${index}:${input.video.index}]setpts=PTS-STARTPTS,fps=30,` +
+    const timeline = timelines[index];
+    elapsed += timeline.duration;
+    // Round the shared timeline and reserve at least one frame for each remaining clip.
+    const endFrame = Math.min(totalFrames - (inputs.length - index - 1),
+      Math.max(startFrame + 1, Math.round(elapsed * mergeFps)));
+    const frames = endFrame - startFrame;
+    startFrame = endFrame;
+    const length = frames / mergeFps;
+    const leadingFrames = Math.min(frames - 1, Math.round(timeline.videoDelay * mergeFps));
+    filters.push(`[${index}:${input.video.index}]setpts=PTS-STARTPTS,fps=${mergeFps},` +
       "scale=w='max(2,trunc(min(1280,720*dar)/2)*2)':h='max(2,trunc(min(720,1280/dar)/2)*2)'," +
       `setsar=1,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p,` +
-      `tpad=stop_mode=clone:stop_duration=0.1,trim=duration=${length}[v${index}]`);
+      `tpad=start=${leadingFrames}:stop_mode=clone:stop=-1,trim=end_frame=${frames}[v${index}]`);
     segments.push(`[v${index}]`);
     if (audio) {
       const source = input.audio
-        ? `[${index}:${input.audio.index}]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,apad`
+        ? `[${index}:${input.audio.index}]asetpts=PTS-STARTPTS+${timeline.audioDelay}/TB,` +
+          'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,apad'
         : 'anullsrc=r=48000:cl=stereo';
       filters.push(`${source},atrim=duration=${length}[a${index}]`);
       segments.push(`[a${index}]`);
@@ -300,11 +333,11 @@ export async function mergeVideos(
     '-filter_complex_threads', '2', '-filter_complex', filters.join(';'), '-map', '[v]',
     ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-map_metadata', '-1', '-map_chapters', '-1', '-c:v', 'libx264', '-threads', '2', '-preset', 'fast',
-    '-crf', '21', '-pix_fmt', 'yuv420p', '-r', '30', '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
+    '-crf', '21', '-pix_fmt', 'yuv420p', '-r', String(mergeFps), '-movflags', '+faststart', '-fs', String(MAX_VIDEO_BYTES * 2), output,
   ];
   await runEncode(args, seconds, cancelPath, expiresAt, onProgress);
   const merged = await inspectInput(output);
-  if (merged.video.width !== 1280 || merged.video.height !== 720 || merged.fps !== 30 ||
+  if (merged.video.width !== 1280 || merged.video.height !== 720 || merged.fps !== mergeFps ||
     merged.video.pix_fmt !== 'yuv420p' || !!merged.audio !== audio || Math.abs(merged.duration - seconds) > 0.1) {
     throw new MediaInputError(mediaErrors.output);
   }

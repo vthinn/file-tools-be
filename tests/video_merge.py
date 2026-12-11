@@ -11,6 +11,49 @@ from job_session import JobSession
 from video_mp4 import media, request, wait_for_job
 
 
+def mp4_fixture(*args):
+    return media("sh", "-c", 'dir=$(mktemp -d); trap \'rm -rf "$dir"\' EXIT; '
+                 'ffmpeg -v error "$@" -c:v libx264 -threads 2 -movflags +faststart "$dir/source.mp4" '
+                 '&& cat "$dir/source.mp4"', "fixture", *args)
+
+
+def check_timeline(merge, silent_clip):
+    for video_delay, audio_delay in [("0.5", "0"), ("0", "0.5")]:
+        source = mp4_fixture(
+            "-itsoffset", video_delay, "-f", "lavfi", "-i", "color=red:s=320x240:r=30:d=2",
+            "-itsoffset", audio_delay, "-f", "lavfi", "-i",
+            "aevalsrc=if(between(t\\,0.2\\,0.35)\\,0.7*sin(2*PI*880*t)\\,0):s=48000:d=2",
+            "-map", "0:v", "-map", "1:a", "-fps_mode", "passthrough", "-c:a", "aac",
+        )
+        output = merge([("offset.mp4", source), silent_clip])
+        video = json.loads(media("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams",
+                                 "-of", "json", "pipe:0", payload=output))["streams"][0]
+        assert abs(float(video["duration"]) - 3.5) < .04, video
+        for at, expected_red in [("0.25", video_delay == "0"), ("0.75", True)]:
+            pixel = media("ffmpeg", "-v", "error", "-i", "pipe:0", "-ss", at, "-frames:v", "1",
+                          "-vf", "format=rgb24,crop=1:1:640:360", "-threads", "1",
+                          "-f", "rawvideo", "pipe:1", payload=output)
+            assert len(pixel) == 3 and (pixel[0] > 180 if expected_red else max(pixel) < 20), (at, pixel)
+        pcm = media("ffmpeg", "-v", "error", "-i", "pipe:0", "-vn", "-ar", "8000", "-ac", "1",
+                    "-f", "s16le", "pipe:1", payload=output)
+        samples = array.array("h", pcm)
+        onset = next(index / 8000 for index, sample in enumerate(samples) if abs(sample) > 2000)
+        assert abs(onset - (float(audio_delay) + .2)) < .04, (audio_delay, onset)
+    print("PASS merge preserves lead-in, audio timing and full duration for either track order")
+
+
+def check_duration_limit(merge):
+    clips = [
+        (f"duration-{seconds}.mp4", mp4_fixture("-f", "lavfi", "-i", f"color=s=64x64:r=20:d={seconds}"))
+        for seconds in ("100.05", "499.95")
+    ]
+    output = merge(clips, timeout=180)
+    video = json.loads(media("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams",
+                             "-of", "json", "pipe:0", payload=output))["streams"][0]
+    assert float(video["duration"]) == 600 and int(video["nb_frames"]) == 18_000, video
+    print("PASS merge at exactly 600 seconds produces 18,000 frames")
+
+
 def main(base, directory):
     directory.mkdir(parents=True, exist_ok=True)
     clips = []
@@ -20,9 +63,7 @@ def main(base, directory):
         ("c.mp4", "blue", "320x180", 30, 880),
     ]:
         audio = ["-f", "lavfi", "-i", f"sine=frequency={frequency}:duration=1", "-c:a", "aac"] if frequency else []
-        data = media("ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                     f"color={color}:s={size}:r={fps}:d=1", *audio, "-threads", "2",
-                     "-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
+        data = mp4_fixture("-f", "lavfi", "-i", f"color={color}:s={size}:r={fps}:d=1", *audio)
         (directory / name).write_bytes(data)
         clips.append((name, data))
 
@@ -71,6 +112,19 @@ def main(base, directory):
             crossings = sum(a < 0 <= b for a, b in zip(samples, samples[1:]))
             assert abs(crossings / .2 - tone) < 40, (crossings, tone)
     print("PASS C → A → B, tones 880/440 Hz, silent portrait, private MP4 download")
+
+    def merge(selected, timeout=60):
+        token = secrets.token_hex(32)
+        accepted = upload(selected, token)
+        assert accepted[0] == 202, accepted
+        status, _ = wait_for_job(session, token, timeout)
+        assert status["state"] == "ready", status
+        code, output = request(session, token, "/result")
+        assert code == 200
+        return output
+
+    check_timeline(merge, clips[1])
+    check_duration_limit(merge)
 
 
 if __name__ == "__main__":

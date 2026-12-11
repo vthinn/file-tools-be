@@ -17,6 +17,28 @@ def pixel(data, x, y):
                  "-vf", f"format=rgb24,crop=1:1:{x}:{y}", "-threads", "1", "-f", "rawvideo", "pipe:1", payload=data)
 
 
+def check_audio_channels(base):
+    source = media(
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=320x240:d=1",
+        "-f", "lavfi", "-i", "anoisesrc=d=1:r=48000",
+        "-f", "lavfi", "-i", "aevalsrc=0|0|0|0|0.5*sin(2*PI*880*t)|0:s=48000:d=1:c=5.1",
+        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "libx264", "-threads", "2",
+        "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
+    )
+    session = JobSession(base)
+    for operation in ("rotate&degrees=90", "reframe&aspect=16%3A9&mode=fit"):
+        key = secrets.token_hex(32)
+        code, response = request(session, key, "?tool=" + operation, source)
+        assert code == 202, response
+        status, _ = wait_for_job(session, key)
+        assert status["state"] == "ready", status
+        code, output = request(session, key, "/result")
+        assert code == 200
+        tracks = [(track["codec_name"], track["channel_layout"]) for track in probe(output) if track["codec_type"] == "audio"]
+        assert tracks == [("aac", "mono"), ("aac", "5.1")], (operation, tracks)
+    print("PASS rotate and reframe preserve both mono and 5.1 AAC tracks")
+
+
 def main(base, out):
     out.mkdir(parents=True, exist_ok=True)
     for name, width, height, rotation, tracks in [
@@ -60,6 +82,7 @@ def main(base, out):
             x, y = corners[(angle // 90 + (3 if rotation else 0)) % 4]
             assert pixel(output, x, y)[0] > 180, (name, operation, pixel(output, x, y))
     print("PASS 90/180/270° for landscape, portrait and rotation metadata; mute 0/1/2 tracks; downloaded MP4")
+    check_audio_channels(base)
 
 
 if __name__ == "__main__":
