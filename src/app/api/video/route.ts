@@ -21,10 +21,12 @@ export async function GET(request: Request) {
     const cancelled = current !== 'expired' &&
       await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
     const state = cancelled ? 'cancelled' : current;
-    const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
+    const status: VideoStatus & { errorCode?: string } = { state, expiresAt: job.data.expiresAt };
     if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
     if (state === 'failed') {
-      status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? (job.data.options.tool === 'merge' && (job.failedReason.startsWith('Clip ') || job.failedReason === 'Tổng thời lượng ghép vượt quá 10 phút.')
+      const reason = Object.entries(mediaErrors).find(([, message]) => message === job.failedReason);
+      status.errorCode = reason ? `VIDEO_${reason[0].replace(/[A-Z]/g, letter => '_' + letter).toUpperCase()}` : 'VIDEO_PROCESSING_FAILED';
+      status.error = reason?.[1] ?? (job.data.options.tool === 'merge' && (job.failedReason.startsWith('Clip ') || job.failedReason === 'Tổng thời lượng ghép vượt quá 10 phút.')
         ? job.failedReason : job.data.options.tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output);
     }
     if (state === 'ready' && job.returnvalue) {

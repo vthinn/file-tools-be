@@ -139,3 +139,18 @@ Chạy từ repo frontend khi frontend và backend local đang hoạt động. C
 ```sh
 TEST_I18N_VIDEO=/tmp/mediakit-i18n-pilot.mp4 node --test tests/locale-workspace.mjs
 ```
+
+### Kết quả Sprint 2 trên local
+
+- Kiểm tra đủ 29 đường dẫn ở cả hai ngôn ngữ, gồm đặt tệp mẫu vào Workspace ở desktop 1360 px và mobile 390 px. Đối chiếu thẻ công cụ, tiêu đề và tiêu đề tab tiếng Anh. Bộ kiểm thử rà nội dung hiển thị sau khi chọn tệp và kiểm tra trang vừa chiều ngang.
+- Tìm bằng `ghép pdf`, `ghep pdf` và `merge pdf` ở cả hai ngôn ngữ và kích thước màn hình. Ba truy vấn đều tìm được Ghép PDF.
+- Giao diện English nhận dạng và tải TXT chứa câu tiếng Việt có dấu. Luồng đặt mật khẩu rồi mở bằng mật khẩu sai hiển thị thông báo tiếng Anh ở mobile.
+- API bổ sung mã lỗi đầu vào và giới hạn tệp ở các nhóm đã cập nhật. Kết quả job PDF/video cũng có mã lỗi cho các trường hợp đã biết. Hồi quy đầy đủ mã lỗi hệ thống, mã mời và hết hạn nằm trong Sprint 3.
+
+Chạy từ repo frontend. Thư mục `TEST_LOCALE_FIXTURES` chứa `sample.docx`, `sample.xlsx`, `sample.pptx`, `sample.jpg` và `sample.png`. Bộ test tự tạo PDF và ảnh OCR tiếng Việt. Bật đủ capability trên backend local trước khi chạy ma trận.
+
+```sh
+TEST_LOCALE_FIXTURES=/tmp/mediakit-i18n-sprint2 TEST_VIDEO=/tmp/mediakit-i18n-pilot.mp4 \
+  TEST_I18N_VIDEO=/tmp/mediakit-i18n-pilot.mp4 \
+  node --test --test-concurrency=1 tests/localized-catalog.mjs tests/locale-workspace.mjs tests/tool-hub-workspace.mjs
+```

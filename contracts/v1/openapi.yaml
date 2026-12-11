@@ -305,3 +305,4 @@ components:
               expiresAt: { type: integer }
               result: { type: object }
               error: { type: string }
+              errorCode: { type: string }

@@ -16,9 +16,11 @@ export async function GET(request: Request) {
     const job = await pdfQueue().getJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
     const state = jobState(job.data.expiresAt, await job.getState());
-    const status: PdfStatus = { state, expiresAt: job.data.expiresAt };
+    const status: PdfStatus & { errorCode?: string } = { state, expiresAt: job.data.expiresAt };
     if (state === 'failed') {
-      status.error = Object.values(pdfErrors).find((message) => message === job.failedReason) ??
+      const reason = Object.entries(pdfErrors).find(([, message]) => message === job.failedReason);
+      status.errorCode = reason ? `PDF_${reason[0].toUpperCase()}` : 'PDF_PROCESSING_FAILED';
+      status.error = reason?.[1] ??
         'Không thể xử lý PDF. Hãy kiểm tra tệp và thử lại.';
     }
     if (state === 'ready' && job.returnvalue) {
