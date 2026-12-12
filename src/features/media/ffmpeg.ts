@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, mediaErrors, reframeGeometry, VIDEO_FRAMES } from './contract';
 import type { AudioFormat, Mp4SourceFormat, TargetCompression, VideoOptions } from './contract';
+import { YOUTUBE_MAX_BYTES, YoutubeLimitError } from './youtube-limits';
 
 const exec = promisify(execFile);
 
@@ -346,6 +347,7 @@ export async function mergeVideos(
 export async function prepareYoutubeMp4(
   source: string, output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void = () => {},
 ) {
+  if ((await stat(source)).size > YOUTUBE_MAX_BYTES || Date.now() >= expiresAt) throw new YoutubeLimitError();
   const info = await probe(source);
   const video = info.streams.find(stream => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
   const audio = info.streams.find(stream => stream.codec_type === 'audio');
@@ -353,25 +355,33 @@ export async function prepareYoutubeMp4(
   if (!video || !audio || !Number.isFinite(duration) || duration <= 0) {
     throw new MediaInputError(mediaErrors.output);
   }
-  if (Date.now() >= expiresAt || await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
+  if (Date.now() >= expiresAt) throw new YoutubeLimitError();
+  if (await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
   if (video.codec_name === 'h264' && video.pix_fmt === 'yuv420p' && audio.codec_name === 'aac') {
     await rename(source, output);
     return;
   }
 
   onProgress(0);
-  await runEncode([
-    '-hide_banner', '-nostdin', '-loglevel', 'error', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
-    '-map', `0:${video.index}`, '-map', `0:${audio.index}`, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
-    '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-movflags', '+faststart', output,
-  ], duration, cancelPath, expiresAt, onProgress, Math.max(1, expiresAt - Date.now()));
+  try {
+    await runEncode([
+      '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
+      '-map', `0:${video.index}`, '-map', `0:${audio.index}`, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+      '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-movflags', '+faststart', '-fs', String(YOUTUBE_MAX_BYTES + 1), output,
+    ], duration, cancelPath, expiresAt, onProgress);
+  } catch (error) {
+    if (Date.now() >= expiresAt) throw new YoutubeLimitError();
+    throw error;
+  }
+  if ((await stat(output)).size > YOUTUBE_MAX_BYTES) throw new YoutubeLimitError();
   const result = await probe(output);
   if (!result.streams.some(stream => stream.codec_type === 'video' && stream.codec_name === 'h264' && stream.pix_fmt === 'yuv420p') ||
       !result.streams.some(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac') ||
       Math.abs(Number(result.format.duration) - duration) > 1) {
     throw new MediaInputError(mediaErrors.output);
   }
+  if (Date.now() >= expiresAt) throw new YoutubeLimitError();
   await rm(source);
 }
 

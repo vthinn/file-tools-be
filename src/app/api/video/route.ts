@@ -7,6 +7,7 @@ import { MAX_VIDEO_SECONDS, mediaErrors } from '../../../features/media/contract
 import type { VideoStatus } from '../../../features/media/contract';
 import { MEDIA_DIR, mediaQueue } from '../../../features/media/jobs';
 import { createMediaJob } from '../../../features/media/upload';
+import { YOUTUBE_LIMIT_ERROR } from '../../../features/media/youtube-limits';
 
 export const runtime = 'nodejs';
 export const POST = createMediaJob;
@@ -41,8 +42,9 @@ export async function GET(request: Request) {
         ? job.failedReason : tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output;
     }
     if (state === 'failed' && job.data.options.tool === 'youtube') {
-      status.errorCode = 'YOUTUBE_UNAVAILABLE';
-      status.error = 'Không tải được video này từ YouTube.';
+      const limited = job.failedReason === YOUTUBE_LIMIT_ERROR;
+      status.errorCode = limited ? 'YOUTUBE_LIMIT' : 'YOUTUBE_UNAVAILABLE';
+      status.error = limited ? YOUTUBE_LIMIT_ERROR : 'Không tải được video này từ YouTube.';
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;

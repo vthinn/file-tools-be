@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { prepareYoutubeMp4 } from '../src/features/media/ffmpeg';
+import { downloadYoutube } from '../src/features/media/youtube';
+import { YOUTUBE_MAX_BYTES, YoutubeLimitError } from '../src/features/media/youtube-limits';
 import { YoutubeProgress } from '../src/features/media/youtube-progress';
+
+test('rejects an oversized source before probing it and an expired download before spawning', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'youtube-limit-'));
+  const cancel = join(directory, 'cancelled');
+  try {
+    const source = join(directory, 'source.mp4');
+    await writeFile(source, '');
+    await truncate(source, YOUTUBE_MAX_BYTES + 1);
+    await assert.rejects(prepareYoutubeMp4(source, join(directory, 'output.mp4'), cancel, Date.now() + 10_000), YoutubeLimitError);
+    await assert.rejects(downloadYoutube('AAAAAAAAAAA', directory, cancel, Date.now() - 1, () => {}), YoutubeLimitError);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('counts video and audio bytes together across retries', () => {
   const progress = new YoutubeProgress();

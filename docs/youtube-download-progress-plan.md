@@ -16,6 +16,11 @@
 4. **Backend · Hoàn tất MP4.** Khi ghép hình tiếng hoặc kiểm tra tệp, chuyển sang nhãn **Đang tạo MP4** và thanh vô định. Nếu phải chuyển mã, bật `-progress pipe:1`, dùng callback của `runEncode` và thời lượng video để hiện **Đang chuyển mã · 35%**. Phần trăm thuộc công đoạn ghi trên nhãn. Giới hạn ở 99% khi đang chạy. Chỉ trả 100% khi `state=ready` sau khi kiểm tra tệp thành công.
 5. **Frontend · Hiển thị thanh và số.** Dùng lại kiểu thanh `<progress>` của `src/components/tool-workspace.tsx`. Khi gửi yêu cầu, xếp hàng hoặc chưa có số đo, bỏ thuộc tính `value` và hiện nhãn tương ứng. Khi có số đo, cập nhật thanh và chữ từ cùng giá trị API. Giữ nút **Hủy job**. Dừng thanh khi hủy, lỗi hoặc hết hạn. Đổi ngôn ngữ giữ nguyên job và phần trăm. Khi mất mạng, giữ số gần nhất, báo đang kết nối lại và tiếp tục hỏi cùng job.
 
+## Giới hạn xử lý
+
+- Worker dùng chung một thời hạn tối đa 5 phút cho tải, ghép và chuyển mã, hoặc thời gian còn lại của job nếu ngắn hơn.
+- Giới hạn nguồn tải và MP4 đầu ra là 500 MB mỗi tệp kết hợp. Worker theo dõi tổng dung lượng thư mục tạm với ngưỡng 1 GB để chừa chỗ cho bước ghép hoặc chuyển mã.
+
 ## Kiểm tra đạt yêu cầu trên local
 
 Sau khi sửa, chạy `yarn dev --build` ở backend và `npm run dev` ở frontend. Mở [trang tải YouTube](http://localhost:3000/video/youtube), bật DevTools → Network, lọc `/api/video`, dán [link mẫu](https://www.youtube.com/watch?v=A4njmFNlAfU) và bấm **Lấy video MP4**.

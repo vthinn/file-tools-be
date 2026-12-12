@@ -37,7 +37,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
       let stage: YoutubeProgressStatus['stage'] | undefined;
       let lastUpdate = 0;
       let pending = Promise.resolve();
-      await downloadYoutube(options.videoId, attempt, cancel, job.data.expiresAt, progress => {
+      await downloadYoutube(options.videoId, attempt, cancel, deadline, progress => {
         const now = Date.now();
         if (stage === progress.stage && now - lastUpdate < 500) return;
         stage = progress.stage;
