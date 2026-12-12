@@ -7,13 +7,17 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import { BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
 import type { AudioFormat, VideoAspect, VideoOptions } from './contract';
 import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled, videoAudioExtractEnabled } from './jobs';
 
 import { MergeUploadError, saveMergeClips } from './merge-upload';
 
 class UploadTooLarge extends Error {}
+
+function videoTooLarge(error = 'Tệp video vượt giới hạn 250 MB.') {
+  return json({ error, errorCode: 'VIDEO_TOO_LARGE', errorParams: { limitMB: MAX_VIDEO_BYTES / BYTES_PER_MB } }, 413);
+}
 
 function optionsFrom(request: Request, filename: string): VideoOptions | null {
   const url = new URL(request.url);
@@ -113,7 +117,7 @@ export async function createMediaJob(request: Request) {
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
   if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {
-    return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
+    return videoTooLarge();
   }
 
   let stage: string | undefined;
@@ -190,8 +194,10 @@ export async function createMediaJob(request: Request) {
     await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id, ...(target ? { attempts: 1 } : {}) });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof MergeUploadError) return json({ error: error.message }, error.status);
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp video vượt giới hạn 250 MB.' }, 413);
+    if (error instanceof MergeUploadError) {
+      return error.status === 413 ? videoTooLarge(error.message) : json({ error: error.message }, error.status);
+    }
+    if (error instanceof UploadTooLarge) return videoTooLarge();
     if (signal.reason?.name === 'TimeoutError') return json({ error: 'Upload quá thời gian cho phép.' }, 408);
     return unavailable();
   } finally {

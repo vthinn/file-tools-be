@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (Date.now() >= job.data.expiresAt) return json({ error: 'Tệp đã hết hạn.' }, 410);
     const output = job.returnvalue?.file;
     if (!output || !/^attempt-[a-z0-9]+\/source\.pdf$/i.test(output) || await job.getState() !== 'completed') {
-      return json({ error: 'PDF chưa sẵn sàng.' }, 409);
+      return json({ error: 'PDF chưa sẵn sàng.', errorCode: 'RESULT_UNAVAILABLE' }, 409);
     }
 
     const format = job.data.office?.format ?? 'docx';

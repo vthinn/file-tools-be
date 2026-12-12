@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     if (Date.now() >= job.data.expiresAt) return json({ error: 'Tệp đã hết hạn.' }, 410);
     const file = job.returnvalue?.file;
     if (!file || !/^attempt-[a-z0-9]+\/output\.pdf$/i.test(file) || await job.getState() !== 'completed') {
-      return json({ error: 'PDF chưa sẵn sàng để tải.' }, 409);
+      return json({ error: 'PDF chưa sẵn sàng để tải.', errorCode: 'RESULT_UNAVAILABLE' }, 409);
     }
     return await downloadFile(join(PDF_DIR, id, file), serverPdfTools[job.data.operation].name, 'application/pdf');
   } catch (error) {

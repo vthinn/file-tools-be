@@ -3,7 +3,7 @@ import { access, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { json, unavailable } from '../../../features/job-runtime/http';
 import { jobId, jobState } from '../../../features/job-runtime/queue';
-import { mediaErrors } from '../../../features/media/contract';
+import { MAX_VIDEO_SECONDS, mediaErrors } from '../../../features/media/contract';
 import type { VideoStatus } from '../../../features/media/contract';
 import { MEDIA_DIR, mediaQueue } from '../../../features/media/jobs';
 import { createMediaJob } from '../../../features/media/upload';
@@ -24,8 +24,14 @@ export async function GET(request: Request) {
     const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
     if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
     if (state === 'failed') {
-      status.error = Object.values(mediaErrors).find((message) => message === job.failedReason) ?? (job.data.options.tool === 'merge' && (job.failedReason.startsWith('Clip ') || job.failedReason === 'Tổng thời lượng ghép vượt quá 10 phút.')
-        ? job.failedReason : job.data.options.tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output);
+      const tool = job.data.options.tool;
+      const clip = tool === 'merge' ? /^Clip (\d+) — (.+)$/.exec(job.failedReason) : null;
+      const reason = Object.entries(mediaErrors).find(([, message]) => message === (clip?.[2] ?? job.failedReason));
+      status.errorCode = reason ? `VIDEO_${reason[0].replace(/[A-Z]/g, letter => '_' + letter).toUpperCase()}` : 'VIDEO_PROCESSING_FAILED';
+      if (clip && reason) status.errorParams = { clipIndex: Number(clip[1]) };
+      if (reason?.[0] === 'mergeDuration') status.errorParams = { limitMinutes: MAX_VIDEO_SECONDS / 60 };
+      status.error = reason || (tool === 'merge' && job.failedReason.startsWith('Clip '))
+        ? job.failedReason : tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output;
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
@@ -44,7 +50,7 @@ export async function DELETE(request: Request) {
     const job = await mediaQueue().getJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
     const state = jobState(job.data.expiresAt, await job.getState());
-    if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.' }, 409);
+    if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);
     await writeFile(join(MEDIA_DIR, id, 'cancelled'), '', { mode: 0o600 });
     return json({ state: 'cancelled', expiresAt: job.data.expiresAt } satisfies VideoStatus, 202);
   } catch {

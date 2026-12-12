@@ -48,7 +48,7 @@ export async function createOfficeJob(request: Request, options: OfficeOptions) 
     }
     release = true;
     const bytes = await readUpload(request.body, uploadSignal(request), MAX_DOCX_BYTES);
-    if (!bytes.length) return json({ error: 'Tệp tài liệu rỗng.' }, 400);
+    if (!bytes.length) return json({ error: 'Tệp tài liệu rỗng.', errorCode: 'EMPTY_OFFICE_FILE' }, 400);
     await validateOfficeFile(bytes, options);
 
     const dir = join(JOB_DIR, id);
@@ -69,7 +69,7 @@ export async function createOfficeJob(request: Request, options: OfficeOptions) 
     await queue.add('convert', { expiresAt, session, office: options }, { jobId: id });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt giới hạn 20 MB.' }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt giới hạn 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
     if (error instanceof InvalidOfficeFile) return json({ error: error.message }, 422);
     if (error instanceof Error && error.name === 'TimeoutError') return json({ error: 'Upload quá thời gian cho phép.' }, 408);
     return unavailable();

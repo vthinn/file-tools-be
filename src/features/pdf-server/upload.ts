@@ -28,7 +28,7 @@ export async function createPdfJob(request: Request) {
   }
   const limit = MAX_PDF_BYTES + (operation === 'compress' ? 0 : 16_384);
   if (Number(request.headers.get('content-length')) > limit) {
-    return json({ error: 'Tệp vượt giới hạn 30 MB.' }, 413);
+    return json({ error: 'Tệp vượt giới hạn 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
   }
 
   const signal = uploadSignal(request);
@@ -72,14 +72,14 @@ export async function createPdfJob(request: Request) {
       const file = form?.get('file');
       const supplied = form?.get('password');
       if (!(file instanceof File) || !validPassword(supplied)) {
-        return json({ error: 'Chọn PDF và nhập mật khẩu tối đa 127 byte, không có ký tự xuống dòng.' }, 400);
+        return json({ error: 'Chọn PDF và nhập mật khẩu tối đa 127 byte, không có ký tự xuống dòng.', errorCode: 'INVALID_PDF_PASSWORD' }, 400);
       }
       if (file.size > MAX_PDF_BYTES) throw new UploadTooLarge();
       pdf = new Uint8Array(await file.arrayBuffer());
       password = supplied;
     }
     if (!/%PDF-\d\.\d/.test(new TextDecoder().decode(pdf.subarray(0, 1024)))) {
-      return json({ error: 'Tệp không có định dạng PDF hợp lệ.' }, 422);
+      return json({ error: 'Tệp không có định dạng PDF hợp lệ.', errorCode: 'INVALID_PDF' }, 422);
     }
 
     const dir = join(PDF_DIR, id);
@@ -98,7 +98,7 @@ export async function createPdfJob(request: Request) {
     await queue.add(operation, job, { jobId: id });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt giới hạn 30 MB.' }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt giới hạn 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
     if (signal.reason?.name === 'TimeoutError') return json({ error: 'Upload quá thời gian cho phép.' }, 408);
     return unavailable();
   } finally {

@@ -1,8 +1,19 @@
 import { open } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 
+const httpErrorCodes: Partial<Record<number, string>> = {
+  400: 'BAD_REQUEST', 401: 'SESSION_REQUIRED', 403: 'FORBIDDEN',
+  404: 'NOT_FOUND', 409: 'CONFLICT', 408: 'UPLOAD_TIMEOUT',
+  410: 'EXPIRED', 413: 'PAYLOAD_TOO_LARGE', 422: 'INVALID_FILE',
+  429: 'RATE_LIMITED', 500: 'SERVICE_UNAVAILABLE', 503: 'SERVICE_UNAVAILABLE',
+};
+
 export function json(body: object, status = 200) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  const fallback = 'state' in body && body.state === 'failed' ? 'JOB_FAILED' : httpErrorCodes[status];
+  const payload = fallback && 'error' in body && !('errorCode' in body)
+    ? { ...body, errorCode: fallback }
+    : body;
+  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
 export function unavailable() {

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const id = jobId(request);
   if (!id || !request.body) return json({ error: 'Tệp PDF không hợp lệ.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_DOCX_SOURCE_BYTES) {
-    return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+    return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
   }
 
   let reserved = false;
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     reserved = true;
     const input = await readUpload(request.body, uploadSignal(request), MAX_DOCX_SOURCE_BYTES);
     if (!input.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-      return json({ error: 'Tệp không có định dạng PDF hợp lệ.' }, 422);
+      return json({ error: 'Tệp không có định dạng PDF hợp lệ.', errorCode: 'INVALID_PDF' }, 422);
     }
     const dir = join(DOCX_DIR, id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     await queue.add('convert', { expiresAt, session }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.' }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
     return unavailable();
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});

@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const extension = options.tool === 'extract-audio' ? options.format : 'mp4';
     const cancelled = await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
     if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.(mp4|mp3|wav)$/i.test(output) || basename(output) !== `output.${extension}` || await job.getState() !== 'completed') {
-      return json({ error: 'Video chưa sẵn sàng để tải.' }, 409);
+      return json({ error: 'Video chưa sẵn sàng để tải.', errorCode: 'RESULT_UNAVAILABLE' }, 409);
     }
     const names = { reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4', merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
     const file = options.tool === 'extract-audio'

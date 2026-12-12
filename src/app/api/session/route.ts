@@ -6,11 +6,11 @@ export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    return json({ error: 'Không thể tạo phiên từ trang khác.' }, 403);
+    return json({ error: 'Không thể tạo phiên từ trang khác.', errorCode: 'SESSION_WRONG_ORIGIN' }, 403);
   }
   try {
     if (betaRequired()) {
-      if (!await invitedSession(request)) return json({ error: 'Hãy nhập mã mời để mở phiên beta.' }, 401);
+      if (!await invitedSession(request)) return json({ error: 'Hãy nhập mã mời để mở phiên beta.', errorCode: 'INVITE_REQUIRED' }, 401);
       return json({ ready: true });
     }
     const cookie = await issueSession(request);

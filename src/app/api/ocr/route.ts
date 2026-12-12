@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if (!id || !request.body || (kind !== 'image' && kind !== 'pdf') || (language !== 'vie' && language !== 'vie+eng')) {
     return json({ error: 'Tệp hoặc tùy chọn OCR không hợp lệ.' }, 400);
   }
-  if (Number(request.headers.get('content-length')) > MAX_OCR_BYTES) return json({ error: 'Tệp vượt quá 20 MB.' }, 413);
+  if (Number(request.headers.get('content-length')) > MAX_OCR_BYTES) return json({ error: 'Tệp vượt quá 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
 
   let reserved = false;
   let stage: string | undefined;
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     const signature = input.subarray(0, 8).toString('hex');
     if (kind === 'pdf' ? !signature.startsWith('255044462d') :
       !signature.startsWith('ffd8ff') && signature !== '89504e470d0a1a0a') {
-      return json({ error: 'Định dạng tệp không hợp lệ. Chọn JPG, PNG hoặc PDF.' }, 422);
+      return json({ error: 'Định dạng tệp không hợp lệ. Chọn JPG, PNG hoặc PDF.', errorCode: 'INVALID_OCR_FILE' }, 422);
     }
     const dir = join(OCR_DIR, id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     await queue.add(kind, { kind, language, expiresAt, session }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt quá 20 MB.' }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt quá 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
     return unavailable();
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
@@ -91,7 +91,7 @@ export async function DELETE(request: Request) {
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy job.' }, 404);
     const ttl = Math.floor(job.data.expiresAt - Date.now());
     if (ttl <= 0) return json({ error: 'Tệp đã hết hạn.' }, 410);
-    if (['completed', 'failed'].includes(await job.getState())) return json({ error: 'Job đã kết thúc.' }, 409);
+    if (['completed', 'failed'].includes(await job.getState())) return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);
     await jobRedis().set(cancelKey(id), '1', 'PX', ttl);
     return json({ state: 'cancelled', expiresAt: job.data.expiresAt });
   } catch { return unavailable(); }
