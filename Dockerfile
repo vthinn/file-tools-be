@@ -13,7 +13,7 @@ USER node
 CMD ["npm", "run", "worker:word"]
 
 FROM dependencies AS media-worker
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3-venv ca-certificates && python3 -m venv /opt/yt && /opt/yt/bin/pip install --no-cache-dir 'yt-dlp[default]==2026.12.6' && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 -o node -g node /data/media
 COPY tsconfig.json ./
 COPY src/features/media ./src/features/media

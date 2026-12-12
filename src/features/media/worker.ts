@@ -1,9 +1,11 @@
+import { downloadYoutube } from './youtube';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { UnrecoverableError, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
 import { cleanExpiredJobs } from '../job-runtime/storage';
+import type { YoutubeProgressStatus } from './contract';
 import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
 import { checkOutput, encode, encodeTarget, extractAudio, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
 import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
@@ -31,6 +33,23 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
     const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
     let inputHadAudio: boolean | undefined;
     let sources = [source];
+    if (options.tool === 'youtube') {
+      let stage: YoutubeProgressStatus['stage'] | undefined;
+      let lastUpdate = 0;
+      let pending = Promise.resolve();
+      await downloadYoutube(options.videoId, attempt, cancel, job.data.expiresAt, progress => {
+        const now = Date.now();
+        if (stage === progress.stage && now - lastUpdate < 500) return;
+        stage = progress.stage;
+        lastUpdate = now;
+        pending = pending.then(() => job.updateProgress(progress)).catch(() => {});
+      });
+      await pending;
+      if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
+      const bytes = (await stat(output)).size;
+      if (!bytes) throw new Error('Empty YouTube result');
+      return { file: `${basename(attempt)}/output.mp4`, inputBytes: bytes, outputBytes: bytes };
+    }
     if (options.tool === 'merge') {
       const count = job.data.clipCount ?? 0;
       if (!Number.isInteger(count) || count < 2 || count > MAX_MERGE_CLIPS) throw new UnrecoverableError('Invalid clip count');
@@ -70,7 +89,7 @@ worker.on('ready', () => console.info('Media worker ready'));
 worker.on('error', () => console.error('Media worker queue error'));
 
 function reap() {
-  void cleanExpiredJobs(MEDIA_DIR, [MERGE_MANIFEST, VIDEO_SOURCE]).catch(() => console.error('Media cleanup failed'));
+  void cleanExpiredJobs(MEDIA_DIR, [MERGE_MANIFEST, VIDEO_SOURCE, 'input/options.json']).catch(() => console.error('Media cleanup failed'));
 }
 reap();
 const timer = setInterval(reap, JOB_SWEEP);

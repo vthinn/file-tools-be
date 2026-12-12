@@ -8,10 +8,12 @@ import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../jo
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
 import { BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
-import type { AudioFormat, VideoAspect, VideoOptions } from './contract';
+import type { AudioFormat, VideoAspect } from './contract';
 import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, mediaQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled, videoAudioExtractEnabled } from './jobs';
 
 import { MergeUploadError, saveMergeClips } from './merge-upload';
+
+import type { MediaOptions } from './jobs';
 
 class UploadTooLarge extends Error {}
 
@@ -19,9 +21,13 @@ function videoTooLarge(error = 'Tệp video vượt giới hạn 250 MB.') {
   return json({ error, errorCode: 'VIDEO_TOO_LARGE', errorParams: { limitMB: MAX_VIDEO_BYTES / BYTES_PER_MB } }, 413);
 }
 
-function optionsFrom(request: Request, filename: string): VideoOptions | null {
+function optionsFrom(request: Request, filename: string): MediaOptions | null {
   const url = new URL(request.url);
   const tool = url.searchParams.get('tool');
+  if (tool === 'youtube') {
+    const videoId = url.searchParams.get('videoId') ?? '';
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? { tool, videoId } : null;
+  }
   if (tool === 'extract-audio') {
     const formats = url.searchParams.getAll('format');
     return formats.length === 1 && Object.hasOwn(audioOutputs, formats[0])
@@ -67,7 +73,10 @@ function optionsFrom(request: Request, filename: string): VideoOptions | null {
   return null;
 }
 
-function sameConversion(stored: VideoOptions, requested: VideoOptions) {
+function sameConversion(stored: MediaOptions, requested: MediaOptions) {
+  if (stored.tool === 'youtube' || requested.tool === 'youtube') {
+    return stored.tool === 'youtube' && requested.tool === 'youtube' && stored.videoId === requested.videoId;
+  }
   if (stored.tool === 'extract-audio' || requested.tool === 'extract-audio') {
     return stored.tool === 'extract-audio' && requested.tool === 'extract-audio' && stored.format === requested.format;
   }
@@ -90,7 +99,7 @@ function sameConversion(stored: VideoOptions, requested: VideoOptions) {
   return stored.tool === 'convert-mp4' && requested.tool === 'convert-mp4' && stored.sourceFormat === requested.sourceFormat;
 }
 
-function existingResponse(data: { options: VideoOptions; expiresAt: number }, options: VideoOptions) {
+function existingResponse(data: { options: MediaOptions; expiresAt: number }, options: MediaOptions) {
   return sameConversion(data.options, options) ? json({ expiresAt: data.expiresAt }, 202)
     : json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
 }
@@ -115,7 +124,8 @@ export async function createMediaJob(request: Request) {
     return json({ error: 'Nén theo dung lượng mục tiêu chưa được bật.' }, 404);
   }
   if (!id || !options) return json({ error: 'Phiên xử lý hoặc thông số video không hợp lệ.' }, 400);
-  if (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
+  if (options.tool === 'youtube' && Number(request.headers.get('content-length')) > 0) return json({ error: 'Yêu cầu tải từ link chỉ nhận mã video.' }, 400);
+  if (options.tool !== 'youtube' && (!request.body || (options.tool !== 'merge' && options.tool !== 'convert-mp4' && !/\.mp4$/i.test(filename)))) return json({ error: 'Hãy chọn một tệp .mp4.' }, 400);
   if (Number(request.headers.get('content-length')) > MAX_VIDEO_BYTES + (options.tool === 'merge' ? 128 * 1024 : 0)) {
     return videoTooLarge();
   }
@@ -148,7 +158,7 @@ export async function createMediaJob(request: Request) {
     if (options.tool === 'merge') {
       const clipCount = await saveMergeClips(request, stage, signal);
       await writeFile(join(stage, 'merge.json'), JSON.stringify({ clipCount }), { mode: 0o600 });
-    } else {
+    } else if (options.tool !== 'youtube') {
       const source = join(stage, 'source.mp4');
       let bytes = 0;
       const limit = new Transform({
@@ -184,14 +194,14 @@ export async function createMediaJob(request: Request) {
     await rename(stage, join(dir, 'input')).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST' && error.code !== 'ENOTEMPTY') throw error;
     });
-    const persisted: VideoOptions = JSON.parse(await readFile(join(dir, 'input', 'options.json'), 'utf8'));
-    const inputName = persisted.tool === 'merge' ? MERGE_MANIFEST : VIDEO_SOURCE;
+    const persisted: MediaOptions = JSON.parse(await readFile(join(dir, 'input', 'options.json'), 'utf8'));
+    const inputName = persisted.tool === 'youtube' ? 'input/options.json' : persisted.tool === 'merge' ? MERGE_MANIFEST : VIDEO_SOURCE;
     const expiresAt = (await stat(join(dir, inputName))).mtimeMs + JOB_TTL;
     const manifest = persisted.tool === 'merge' ? JSON.parse(await readFile(join(dir, MERGE_MANIFEST), 'utf8')) : null;
     if (!sameConversion(persisted, options)) return json({ error: 'Mã job đã dùng với tùy chọn khác.' }, 409);
     if (expiresAt <= Date.now()) return json({ error: 'Phiên xử lý đã hết hạn.' }, 410);
     release = false;
-    await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id, ...(target ? { attempts: 1 } : {}) });
+    await queue.add('convert', { expiresAt, session, options: persisted, ...(manifest ? { clipCount: manifest.clipCount } : {}) }, { jobId: id, ...(target || options.tool === 'youtube' ? { attempts: 1 } : {}) });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof MergeUploadError) {

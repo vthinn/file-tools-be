@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { access, mkdtemp, rm, stat } from 'node:fs/promises';
+import { access, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -343,8 +343,41 @@ export async function mergeVideos(
   }
 }
 
+export async function prepareYoutubeMp4(
+  source: string, output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void = () => {},
+) {
+  const info = await probe(source);
+  const video = info.streams.find(stream => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
+  const audio = info.streams.find(stream => stream.codec_type === 'audio');
+  const duration = Number(info.format.duration);
+  if (!video || !audio || !Number.isFinite(duration) || duration <= 0) {
+    throw new MediaInputError(mediaErrors.output);
+  }
+  if (Date.now() >= expiresAt || await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
+  if (video.codec_name === 'h264' && video.pix_fmt === 'yuv420p' && audio.codec_name === 'aac') {
+    await rename(source, output);
+    return;
+  }
+
+  onProgress(0);
+  await runEncode([
+    '-hide_banner', '-nostdin', '-loglevel', 'error', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
+    '-map', `0:${video.index}`, '-map', `0:${audio.index}`, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+    '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-movflags', '+faststart', output,
+  ], duration, cancelPath, expiresAt, onProgress, Math.max(1, expiresAt - Date.now()));
+  const result = await probe(output);
+  if (!result.streams.some(stream => stream.codec_type === 'video' && stream.codec_name === 'h264' && stream.pix_fmt === 'yuv420p') ||
+      !result.streams.some(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac') ||
+      Math.abs(Number(result.format.duration) - duration) > 1) {
+    throw new MediaInputError(mediaErrors.output);
+  }
+  await rm(source);
+}
+
 function runEncode(
   args: string[], length: number, cancelPath: string, expiresAt: number, onProgress: (value: number) => void,
+  limitMs = 5 * 60_000,
 ) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn('ffmpeg', args, { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -358,7 +391,7 @@ function runEncode(
         try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
       }
     }
-    const deadline = setTimeout(stop, Math.min(5 * 60_000, Math.max(1, expiresAt - Date.now())));
+    const deadline = setTimeout(stop, Math.min(limitMs, Math.max(1, expiresAt - Date.now())));
     const cancellation = setInterval(() => {
       void wasCancelled(cancelPath).then((cancelled) => { if (cancelled) stop(); });
     }, 500);

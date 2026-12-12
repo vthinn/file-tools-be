@@ -68,7 +68,7 @@ services:
       MEDIA_JOB_DIR: /data/media
     volumes:
       - media-data:/data/media
-    networks: [jobs]
+    networks: [jobs, media-egress]
     depends_on:
       redis: {condition: service_healthy}
     init: true
@@ -286,6 +286,7 @@ services:
       frontend: {condition: service_started}
 networks:
   jobs: {internal: true}
+  media-egress: {}
   database: {internal: true}
   web: {}
 volumes:
