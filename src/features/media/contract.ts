@@ -70,10 +70,16 @@ export type VideoOptions =
   | { tool: 'mute' }
   | { tool: 'convert-mp4'; sourceFormat: Mp4SourceFormat };
 
-export type VideoStatus = {
+export type YoutubeProgressStatus = {
+  stage: 'download' | 'mux' | 'encode';
+  progress?: number;
+  estimated?: boolean;
+  downloadedBytes?: number;
+};
+
+export type VideoStatus = Partial<YoutubeProgressStatus> & {
   state: 'queued' | 'running' | 'ready' | 'failed' | 'expired' | 'cancelled';
   expiresAt: number;
-  progress?: number;
   error?: string;
   errorCode?: string;
   errorParams?: { clipIndex?: number; limitMinutes?: number };

@@ -7,6 +7,7 @@ import { MAX_VIDEO_SECONDS, mediaErrors } from '../../../features/media/contract
 import type { VideoStatus } from '../../../features/media/contract';
 import { MEDIA_DIR, mediaQueue } from '../../../features/media/jobs';
 import { createMediaJob } from '../../../features/media/upload';
+import { YOUTUBE_LIMIT_ERROR } from '../../../features/media/youtube-limits';
 
 export const runtime = 'nodejs';
 export const POST = createMediaJob;
@@ -22,7 +23,14 @@ export async function GET(request: Request) {
       await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
     const state = cancelled ? 'cancelled' : current;
     const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
-    if (state === 'running' && typeof job.progress === 'number') status.progress = job.progress;
+    if (state === 'running') {
+      const progress = job.progress;
+      if (job.data.options.tool !== 'youtube' && typeof progress === 'number') status.progress = progress;
+      if (job.data.options.tool === 'youtube' && typeof progress === 'object' && progress && 'stage' in progress) {
+        Object.assign(status, progress);
+      }
+    }
+    if (state === 'ready' && job.data.options.tool === 'youtube') status.progress = 100;
     if (state === 'failed') {
       const tool = job.data.options.tool;
       const clip = tool === 'merge' ? /^Clip (\d+) — (.+)$/.exec(job.failedReason) : null;
@@ -32,6 +40,11 @@ export async function GET(request: Request) {
       if (reason?.[0] === 'mergeDuration') status.errorParams = { limitMinutes: MAX_VIDEO_SECONDS / 60 };
       status.error = reason || (tool === 'merge' && job.failedReason.startsWith('Clip '))
         ? job.failedReason : tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output;
+    }
+    if (state === 'failed' && job.data.options.tool === 'youtube') {
+      const limited = job.failedReason === YOUTUBE_LIMIT_ERROR;
+      status.errorCode = limited ? 'YOUTUBE_LIMIT' : 'YOUTUBE_UNAVAILABLE';
+      status.error = limited ? YOUTUBE_LIMIT_ERROR : 'Không tải được video này từ YouTube.';
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
