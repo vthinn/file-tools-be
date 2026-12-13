@@ -132,6 +132,8 @@ Xem cấu hình và kết quả thực tế trong [biên bản Sprint 3](video-l
 
 ### Sprint 4 · Hồi quy và đánh giá khả năng vận hành
 
+Xem [biên bản Sprint 4](video-link-sprint-4-local.md) để đối chiếu kết quả và các ca còn mở.
+
 **VDL-09 · Trạng thái, hủy và quyền truy cập**
 
 - [ ] **BE** — Kiểm tra lỗi mạng, mất phản hồi sau enqueue, hủy sát lúc hoàn tất, worker dừng giữa lượt, TTL và dọn tệp. Chặn công bố đầu ra sau khi nhận hủy hoặc hết hạn. Đảm bảo chỉ chủ phiên có quyền xem, hủy và tải.
