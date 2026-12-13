@@ -1,4 +1,16 @@
 services:
+  media-worker:
+    image: ${COMPOSE_PROJECT_NAME}-media-worker
+  video-download-worker:
+    extends:
+      file: compose.yaml
+      service: media-worker
+    image: ${COMPOSE_PROJECT_NAME}-media-worker
+    environment:
+      MEDIA_WORKER_MODE: download-link
+      VIDEO_LINK_DIRECT_HOSTS: ${VIDEO_LINK_DIRECT_HOSTS:-}
   api:
+    environment:
+      VIDEO_LINK_DIRECT_HOSTS: ${VIDEO_LINK_DIRECT_HOSTS:-}
     ports:
       - "127.0.0.1:${FILE_TOOLS_API_PORT:-3179}:3000"

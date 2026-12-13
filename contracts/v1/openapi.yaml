@@ -130,10 +130,11 @@ paths:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
     post:
-      summary: Gửi video để cắt, nén, ghép, xoay, tắt tiếng hoặc chuyển sang MP4
+      summary: Gửi video để xử lý hoặc tạo job tải MP4 từ liên kết
       security: [{ Cookie: [] }]
       parameters:
-        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe, extract-audio] } }
+        - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe, extract-audio, youtube, download-link] } }
+        - { in: query, name: videoId, schema: { type: string, pattern: '^[A-Za-z0-9_-]{11}$' }, description: Yêu cầu khi tool là youtube. }
         - { in: query, name: aspect, schema: { enum: ['16:9', '9:16', '1:1'] } }
         - { in: query, name: mode, schema: { enum: [fit, fill] } }
         - { in: query, name: anchorX, schema: { type: number, minimum: 0, maximum: 1, default: 0.5 } }
@@ -145,8 +146,15 @@ paths:
         - { in: query, name: format, schema: { enum: [mp3, wav] }, description: Bắt buộc khi tool là extract-audio. }
         - { in: query, name: targetBytes, schema: { type: integer, minimum: 1000000, maximum: 250000000 }, description: Bắt buộc khi preset là target. }
       requestBody:
-        required: true
+        required: false
+        description: JSON khi tool là download-link. Không gửi body với youtube. Các công cụ tải tệp yêu cầu body nhị phân hoặc multipart.
         content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, maxLength: 4096, description: HTTPS từ hostname chính xác đã duyệt. }
           application/octet-stream:
             schema: { type: string, format: binary }
           multipart/form-data:

@@ -104,3 +104,7 @@ EDITABLE_PPTX_ENABLED=1 FILE_TOOLS_PORT=3185 FRONTEND_IMAGE=file-tools-frontend:
   docker compose --profile editable-pptx -p xuong-tep-ocr-qa up -d --build --wait
 python tests/pdf_to_editable_pptx.py http://127.0.0.1:3185 /tmp/pdf18-test ../file-tools-frontend/public/fonts/DejaVuSans.ttf
 ```
+
+## Tải video từ liên kết trên local
+
+Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-sprint-1-local.md).

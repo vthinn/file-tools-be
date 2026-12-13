@@ -346,29 +346,39 @@ export async function mergeVideos(
 
 export async function prepareYoutubeMp4(
   source: string, output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void = () => {},
+  options?: { allowSilent: boolean },
 ) {
   if ((await stat(source)).size > YOUTUBE_MAX_BYTES || Date.now() >= expiresAt) throw new YoutubeLimitError();
   const info = await probe(source);
   const video = info.streams.find(stream => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
   const audio = info.streams.find(stream => stream.codec_type === 'audio');
   const duration = Number(info.format.duration);
-  if (!video || !audio || !Number.isFinite(duration) || duration <= 0) {
+  if (!video || (!audio && !options?.allowSilent) || !Number.isFinite(duration) || duration <= 0 ||
+      (options?.allowSilent && (!video.width || !video.height || video.width * video.height > 3840 * 2160))) {
     throw new MediaInputError(mediaErrors.output);
   }
   if (Date.now() >= expiresAt) throw new YoutubeLimitError();
   if (await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
   const copyVideo = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p';
-  const copyAudio = audio.codec_name === 'aac';
+  const copyAudio = !audio || audio.codec_name === 'aac';
   if (copyVideo && copyAudio) {
+    if (options?.allowSilent) {
+      await runEncode([
+        '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-progress', 'pipe:1',
+        '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
+        '-map', `0:${video.index}`, ...(audio ? ['-map', `0:${audio.index}`] : []),
+        '-c', 'copy', '-f', 'null', '-',
+      ], duration, cancelPath, expiresAt, onProgress);
+    }
     await rename(source, output);
-    return;
+    return Boolean(audio);
   }
 
   onProgress(0);
   try {
     await runEncode([
       '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
-      '-map', `0:${video.index}`, '-map', `0:${audio.index}`,
+      '-map', `0:${video.index}`, ...(audio ? ['-map', `0:${audio.index}`] : []),
       ...(copyVideo ? ['-c:v', 'copy'] : [
         '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
         '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
@@ -382,12 +392,13 @@ export async function prepareYoutubeMp4(
   if ((await stat(output)).size > YOUTUBE_MAX_BYTES) throw new YoutubeLimitError();
   const result = await probe(output);
   if (!result.streams.some(stream => stream.codec_type === 'video' && stream.codec_name === 'h264' && stream.pix_fmt === 'yuv420p') ||
-      !result.streams.some(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac') ||
+      result.streams.some(stream => stream.codec_type === 'audio' && stream.codec_name === 'aac') !== Boolean(audio) ||
       Math.abs(Number(result.format.duration) - duration) > 1) {
     throw new MediaInputError(mediaErrors.output);
   }
   if (Date.now() >= expiresAt) throw new YoutubeLimitError();
   await rm(source);
+  return Boolean(audio);
 }
 
 function runEncode(
