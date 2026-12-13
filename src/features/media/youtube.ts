@@ -15,9 +15,9 @@ export async function downloadYoutube(id: string, directory: string, cancel: str
   report({ stage: 'download' });
   const child = spawn('/opt/yt/bin/yt-dlp', [
     '--ignore-config', '--no-playlist', '--no-cache-dir', '--js-runtimes', 'node',
-    // Let yt-dlp split known-size HTTPS streams into DASH fragments too.
+    // Keep direct HTTPS formats alongside DASH variants for known-size streams.
+    '--extractor-args', 'youtube:formats=duplicate',
     // Prefer DASH over HLS only after matching the existing quality and language priorities.
-    '--extractor-args', 'youtube:formats=dashy',
     '--format-sort', 'quality,res,fps,hdr:12,source,vcodec,channels,acodec,lang,proto:dash',
     '--concurrent-fragments', '4', '--fragment-retries', '2', '--buffer-size', '64K',
     '--newline', '--progress', '--no-simulate',
