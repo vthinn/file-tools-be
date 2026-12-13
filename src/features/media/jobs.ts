@@ -9,7 +9,7 @@ export const VIDEO_LINK_INPUT = 'input/link.txt';
 export const MEDIA_DIR = resolve(process.env.MEDIA_JOB_DIR ?? '.media-jobs');
 export const VIDEO_SOURCE = 'input/source.mp4';
 
-export type MediaOptions = VideoOptions | { tool: 'youtube'; videoId: string } | { tool: 'download-link'; fingerprint: string; source?: 'facebook' };
+export type MediaOptions = VideoOptions | { tool: 'youtube'; videoId: string } | { tool: 'download-link'; fingerprint: string; source?: 'facebook' | 'tiktok' };
 export type MediaData = { session?: string; expiresAt: number; options: MediaOptions; clipCount?: number };
 export type MediaResult = { file: string; inputBytes: number; outputBytes: number; inputHadAudio?: boolean };
 

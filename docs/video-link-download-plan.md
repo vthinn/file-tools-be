@@ -116,6 +116,8 @@ Kết quả triển khai local, nguồn mẫu và các hạng mục còn mở đ
 
 ### Sprint 3 · TikTok
 
+Xem cấu hình và kết quả thực tế trong [biên bản Sprint 3](video-link-sprint-3-local.md).
+
 **VDL-07 · Link chuẩn và link rút gọn** — Dùng lại VDL-02–04. Có thể làm trước nếu Facebook đang chờ quyền truy cập.
 
 - [ ] **BE** — Phân biệt link video chuẩn, link ngắn, trang hồ sơ, live và bài ảnh. Chỉ theo các bước chuyển hướng đã kiểm tra. Đối chiếu ID đích trước tải. Xử lý riêng trường hợp nền tảng chỉ cho nhúng hoặc người tạo giới hạn tải.

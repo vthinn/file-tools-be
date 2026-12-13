@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { VideoLinkError } from './video-link-url';
-import { acceptedVideoLink } from './facebook-link';
+import { acceptedVideoLink, registeredVideoProvider } from './video-link-source';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { facebookVideoLink, BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import { BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
 import type { AudioFormat, VideoAspect } from './contract';
 import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, findMediaJob, mediaQueue, videoDownloadQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled, videoAudioExtractEnabled } from './jobs';
 
@@ -139,7 +139,7 @@ export async function createMediaJob(request: Request) {
       directUrl = acceptedVideoLink(body?.url).href;
       options = {
         tool: 'download-link',
-        ...(facebookVideoLink(directUrl) ? { source: 'facebook' as const } : {}),
+        source: registeredVideoProvider(directUrl),
         fingerprint: createHmac('sha256', request.headers.get('x-job-token')!).update(directUrl).digest('hex'),
       };
     } catch (error) {

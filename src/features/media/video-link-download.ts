@@ -6,11 +6,10 @@ import { get } from 'node:https';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { resolveFacebookAsset } from './facebook-link';
-import { facebookVideoLink } from './contract';
+import { registeredVideoProvider, resolveVideoSource } from './video-link-source';
 import type { YoutubeProgressStatus } from './contract';
 import { prepareYoutubeMp4, wasCancelled } from './ffmpeg';
-import { directVideoHosts, directVideoRedirect, directVideoUrl, selectPublicAddress, VideoLinkError } from './video-link-url';
+import { directVideoHosts, directVideoRedirect, selectPublicAddress, VideoLinkError } from './video-link-url';
 import { YOUTUBE_MAX_BYTES, YoutubeLimitError } from './youtube-limits';
 
 async function fetchDirectVideo(url: URL, hosts: ReadonlySet<string>, signal: AbortSignal) {
@@ -58,10 +57,9 @@ export async function downloadDirectVideo(input: string, directory: string, canc
   try {
     const hosts = directVideoHosts();
     const supplied = await readFile(input, 'utf8');
-    const facebook = facebookVideoLink(supplied);
-    verifyDecode = Boolean(facebook);
-    if (facebook) report({ stage: 'resolve' });
-    const url = facebook ? resolveFacebookAsset(supplied, hosts) : directVideoUrl(supplied, hosts);
+    verifyDecode = Boolean(registeredVideoProvider(supplied));
+    if (verifyDecode) report({ stage: 'resolve' });
+    const url = resolveVideoSource(supplied, hosts);
     const response = await fetchDirectVideo(url, hosts, signal);
     const length = response.headers['content-length'];
     const total = length === undefined ? undefined : Number(length);

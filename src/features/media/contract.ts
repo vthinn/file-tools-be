@@ -148,3 +148,21 @@ export function facebookVideoLink(value: string): { kind: FacebookLinkKind; key:
   }
   return null;
 }
+
+export function isTikTokVideoHost(host: string) {
+  return ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(host);
+}
+
+export function tiktokVideoLink(value: string): { kind: 'video' | 'short'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isTikTokVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const path = url.pathname.replace(/\/$/, '');
+  const shortHost = url.hostname === 'vm.tiktok.com' || url.hostname === 'vt.tiktok.com';
+  if (shortHost ? /^\/[A-Za-z0-9_-]{1,128}$/.test(path) : /^\/t\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
+    return { kind: 'short', key: url.hostname + path };
+  }
+  const video = !shortHost && /^\/@[A-Za-z0-9._]{1,128}\/video\/([0-9]{1,24})$/.exec(path);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
