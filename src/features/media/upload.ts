@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { directVideoHosts, directVideoUrl, VideoLinkError } from './video-link-url';
+import { VideoLinkError } from './video-link-url';
+import { acceptedVideoLink } from './facebook-link';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import { json, unavailable } from '../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../job-runtime/quota';
 import { ownsJob, verifiedSession } from '../job-runtime/session';
 import { JOB_TTL, jobId } from '../job-runtime/queue';
-import { BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
+import { facebookVideoLink, BYTES_PER_MB, MAX_VIDEO_BYTES, validTargetBytes, audioOutputs, mediaErrors, mp4SourceFormat, ROTATION_ANGLES, VIDEO_FRAMES, validRange } from './contract';
 import type { AudioFormat, VideoAspect } from './contract';
 import { MEDIA_DIR, VIDEO_SOURCE, MERGE_MANIFEST, findMediaJob, mediaQueue, videoDownloadQueue, videoConvertEnabled, videoMergeEnabled, videoEditsEnabled, videoReframeEnabled, videoTargetCompressionEnabled, videoAudioExtractEnabled } from './jobs';
 
@@ -116,8 +117,6 @@ export async function createMediaJob(request: Request) {
   let options = optionsFrom(request, filename);
   let directUrl: string | undefined;
   if (isDirect) {
-    const hosts = directVideoHosts();
-    if (!hosts.size) return json({ error: 'Tải MP4 trực tiếp chưa được bật.', errorCode: 'SOURCE_BLOCKED' }, 404);
     if (!id || !request.body || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
       return json({ error: 'Liên kết không hợp lệ.', errorCode: 'INVALID_URL' }, 400);
     }
@@ -137,9 +136,10 @@ export async function createMediaJob(request: Request) {
         chunks.push(value);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      directUrl = directVideoUrl(body?.url, hosts).href;
+      directUrl = acceptedVideoLink(body?.url).href;
       options = {
         tool: 'download-link',
+        ...(facebookVideoLink(directUrl) ? { source: 'facebook' as const } : {}),
         fingerprint: createHmac('sha256', request.headers.get('x-job-token')!).update(directUrl).digest('hex'),
       };
     } catch (error) {

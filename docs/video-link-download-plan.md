@@ -100,6 +100,8 @@ Mỗi slice có thể review riêng. FE dùng phản hồi mô phỏng theo hợ
 
 ### Sprint 2 · Facebook Video và Reels
 
+Kết quả triển khai local, nguồn mẫu và các hạng mục còn mở được ghi trong [biên bản Sprint 2](video-link-sprint-2-local.md).
+
 **VDL-05 · Facebook Video, Reels và link chia sẻ** — Phụ thuộc VDL-01–04.
 
 - [ ] **BE** — Tách bộ nhận diện link trang video, Reel và link chia sẻ. Kiểm tra từng chuyển hướng và ID cuối. Nếu bài có nhiều video, trả `MULTIPLE_VIDEOS` và đề nghị link của một video cụ thể. Giới hạn một mục. Không gộp trang cá nhân, nhóm và bài viết chung vào bộ tải tệp.

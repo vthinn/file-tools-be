@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     }
     const names = { 'download-link': 'video.mp4', youtube: 'youtube-video.mp4', reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4', merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
     const file = options.tool === 'extract-audio'
-      ? audioOutputs[options.format] : { filename: names[options.tool], mime: 'video/mp4' };
+      ? audioOutputs[options.format] : { filename: options.tool === 'download-link' && options.source === 'facebook' ? 'facebook-video.mp4' : names[options.tool], mime: 'video/mp4' };
     return await downloadFile(join(MEDIA_DIR, id, output), file.filename, file.mime);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return json({ error: 'Tệp đã hết hạn.' }, 410);

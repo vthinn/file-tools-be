@@ -154,7 +154,7 @@ paths:
               type: object
               required: [url]
               properties:
-                url: { type: string, format: uri, maxLength: 4096, description: HTTPS từ hostname chính xác đã duyệt. }
+                url: { type: string, format: uri, maxLength: 4096, description: HTTPS từ hostname đã duyệt hoặc link Facebook Video/Reel/chia sẻ được cấu hình. }
           application/octet-stream:
             schema: { type: string, format: binary }
           multipart/form-data:

@@ -107,4 +107,4 @@ python tests/pdf_to_editable_pptx.py http://127.0.0.1:3185 /tmp/pdf18-test ../fi
 
 ## Tải video từ liên kết trên local
 
-Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-sprint-1-local.md).
+Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-sprint-1-local.md), cùng [cấu hình nguồn Facebook được phép](docs/video-link-sprint-2-local.md).

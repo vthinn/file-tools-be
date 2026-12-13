@@ -6,6 +6,8 @@ import { get } from 'node:https';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { resolveFacebookAsset } from './facebook-link';
+import { facebookVideoLink } from './contract';
 import type { YoutubeProgressStatus } from './contract';
 import { prepareYoutubeMp4, wasCancelled } from './ffmpeg';
 import { directVideoHosts, directVideoRedirect, directVideoUrl, selectPublicAddress, VideoLinkError } from './video-link-url';
@@ -52,9 +54,14 @@ export async function downloadDirectVideo(input: string, directory: string, canc
   const source = join(directory, 'source.mp4');
   const output = join(directory, 'output.mp4');
   let bytes = 0;
+  let verifyDecode = false;
   try {
     const hosts = directVideoHosts();
-    const url = directVideoUrl(await readFile(input, 'utf8'), hosts);
+    const supplied = await readFile(input, 'utf8');
+    const facebook = facebookVideoLink(supplied);
+    verifyDecode = Boolean(facebook);
+    if (facebook) report({ stage: 'resolve' });
+    const url = facebook ? resolveFacebookAsset(supplied, hosts) : directVideoUrl(supplied, hosts);
     const response = await fetchDirectVideo(url, hosts, signal);
     const length = response.headers['content-length'];
     const total = length === undefined ? undefined : Number(length);
@@ -97,7 +104,7 @@ export async function downloadDirectVideo(input: string, directory: string, canc
   report({ stage: 'mux' });
   try {
     const inputHadAudio = await prepareYoutubeMp4(source, output, cancel, deadline,
-      progress => report({ stage: 'encode', progress }), { allowSilent: true });
+      progress => report({ stage: 'encode', progress }), { allowSilent: true, verifyDecode });
     return { bytes, inputHadAudio };
   } catch (error) {
     throw new VideoLinkError(error instanceof YoutubeLimitError ? 'DOWNLOAD_LIMIT' : 'OUTPUT_INVALID');

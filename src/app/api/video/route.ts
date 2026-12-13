@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     }
     if (state === 'failed' && job.data.options.tool === 'download-link') {
       const code = job.failedReason;
-      status.errorCode = ['SOURCE_BLOCKED', 'SOURCE_EXPIRED', 'SOURCE_UNAVAILABLE', 'DOWNLOAD_LIMIT', 'OUTPUT_INVALID'].includes(code)
+      status.errorCode = ['SOURCE_BLOCKED', 'SOURCE_EXPIRED', 'SOURCE_UNAVAILABLE', 'ACCESS_REQUIRED', 'MULTIPLE_VIDEOS', 'DOWNLOAD_LIMIT', 'OUTPUT_INVALID'].includes(code)
         ? code : 'SOURCE_UNAVAILABLE';
       status.error = 'Không tải được MP4 từ nguồn này.';
     }

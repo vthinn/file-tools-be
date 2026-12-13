@@ -2,7 +2,7 @@ import { BlockList, isIP } from 'node:net';
 
 export class VideoLinkError extends Error {
   constructor(readonly code: 'INVALID_URL' | 'SOURCE_BLOCKED' | 'SOURCE_EXPIRED' |
-    'SOURCE_UNAVAILABLE' | 'DOWNLOAD_LIMIT' | 'OUTPUT_INVALID') {
+    'SOURCE_UNAVAILABLE' | 'ACCESS_REQUIRED' | 'MULTIPLE_VIDEOS' | 'DOWNLOAD_LIMIT' | 'OUTPUT_INVALID') {
     super(code);
   }
 }

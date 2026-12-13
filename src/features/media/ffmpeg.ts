@@ -346,7 +346,7 @@ export async function mergeVideos(
 
 export async function prepareYoutubeMp4(
   source: string, output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void = () => {},
-  options?: { allowSilent: boolean },
+  options?: { allowSilent: boolean; verifyDecode?: boolean },
 ) {
   if ((await stat(source)).size > YOUTUBE_MAX_BYTES || Date.now() >= expiresAt) throw new YoutubeLimitError();
   const info = await probe(source);
@@ -365,9 +365,9 @@ export async function prepareYoutubeMp4(
     if (options?.allowSilent) {
       await runEncode([
         '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-progress', 'pipe:1',
-        '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
+        '-protocol_whitelist', 'file', '-threads', '2', '-f', 'mov', '-i', source,
         '-map', `0:${video.index}`, ...(audio ? ['-map', `0:${audio.index}`] : []),
-        '-c', 'copy', '-f', 'null', '-',
+        ...(options.verifyDecode ? [] : ['-c', 'copy']), '-f', 'null', '-',
       ], duration, cancelPath, expiresAt, onProgress);
     }
     await rename(source, output);

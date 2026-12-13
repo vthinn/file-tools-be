@@ -71,7 +71,7 @@ export type VideoOptions =
   | { tool: 'convert-mp4'; sourceFormat: Mp4SourceFormat };
 
 export type YoutubeProgressStatus = {
-  stage: 'download' | 'mux' | 'encode';
+  stage: 'resolve' | 'download' | 'mux' | 'encode';
   progress?: number;
   estimated?: boolean;
   downloadedBytes?: number;
@@ -120,3 +120,31 @@ export const mediaErrors = {
   range: 'Mốc cắt vượt quá thời lượng video hoặc đoạn cắt quá ngắn.',
   output: 'FFmpeg không xuất được MP4 đầy đủ trong giới hạn xử lý.',
 } as const;
+
+export type FacebookLinkKind = 'video' | 'reel' | 'share';
+
+export function isFacebookVideoHost(host: string) {
+  return ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'].includes(host);
+}
+
+export function facebookVideoLink(value: string): { kind: FacebookLinkKind; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isFacebookVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const path = url.pathname.replace(/\/$/, '');
+  if (url.hostname === 'fb.watch') {
+    return /^\/[A-Za-z0-9_-]{1,128}$/.test(path) ? { kind: 'share', key: 'fb.watch' + path } : null;
+  }
+
+  if (/^\/share\/(?:v|r)\/[A-Za-z0-9_-]{1,128}$/.test(path)) return { kind: 'share', key: path };
+  const reel = /^\/reel\/([0-9]{1,24})$/.exec(path);
+  if (reel) return { kind: 'reel', key: 'reel:' + reel[1] };
+  const video = /^\/(?:[A-Za-z0-9._-]+\/)?videos\/([0-9]{1,24})$/.exec(path);
+  if (video) return { kind: 'video', key: 'video:' + video[1] };
+  if (path === '/watch' || path === '/video.php') {
+    const ids = url.searchParams.getAll('v');
+    if (ids.length === 1 && /^[0-9]{1,24}$/.test(ids[0])) return { kind: 'video', key: 'video:' + ids[0] };
+  }
+  return null;
+}
