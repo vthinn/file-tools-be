@@ -15,8 +15,14 @@ export async function downloadYoutube(id: string, directory: string, cancel: str
   report({ stage: 'download' });
   const child = spawn('/opt/yt/bin/yt-dlp', [
     '--ignore-config', '--no-playlist', '--no-cache-dir', '--js-runtimes', 'node',
+    // Keep direct HTTPS formats alongside DASH variants for known-size streams.
+    '--extractor-args', 'youtube:formats=duplicate',
+    // Prefer DASH over HLS only after matching the existing quality and language priorities.
+    '--format-sort', 'quality,res,fps,hdr:12,source,vcodec,channels,acodec,lang,proto:dash',
+    '--concurrent-fragments', '4', '--fragment-retries', '2', '--buffer-size', '64K',
     '--newline', '--progress', '--no-simulate',
-    '--print', 'before_dl:streams:%(.{requested_formats,format_id,filesize,filesize_approx})j',
+    // Keep per-fragment URLs out of the progress pipe.
+    '--print', 'before_dl:streams:{"requested_formats":%(requested_formats.:.{format_id,filesize,filesize_approx})j,"format_id":%(format_id)j,"filesize":%(filesize|null)s,"filesize_approx":%(filesize_approx|null)s}',
     '--progress-template', 'download:bytes:%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.status)s',
     '--progress-template', 'postprocess:stage:%(progress.postprocessor)s|%(progress.status)s',
     '--socket-timeout', '20', '--retries', '2', '--abort-on-unavailable-fragments',
@@ -37,7 +43,7 @@ export async function downloadYoutube(id: string, directory: string, cancel: str
   }
   function read(line: string) {
     const status = progress.read(line);
-    if ((status?.downloadedBytes ?? 0) > YOUTUBE_MAX_BYTES) stop(new YoutubeLimitError());
+    if (progress.knownBytes > YOUTUBE_MAX_BYTES || (status?.downloadedBytes ?? 0) > YOUTUBE_MAX_BYTES) stop(new YoutubeLimitError());
     else if (status && !failure) report(status);
   }
   output.on('line', read);

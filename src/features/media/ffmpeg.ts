@@ -357,7 +357,9 @@ export async function prepareYoutubeMp4(
   }
   if (Date.now() >= expiresAt) throw new YoutubeLimitError();
   if (await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
-  if (video.codec_name === 'h264' && video.pix_fmt === 'yuv420p' && audio.codec_name === 'aac') {
+  const copyVideo = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p';
+  const copyAudio = audio.codec_name === 'aac';
+  if (copyVideo && copyAudio) {
     await rename(source, output);
     return;
   }
@@ -366,9 +368,12 @@ export async function prepareYoutubeMp4(
   try {
     await runEncode([
       '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
-      '-map', `0:${video.index}`, '-map', `0:${audio.index}`, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
-      '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-movflags', '+faststart', '-fs', String(YOUTUBE_MAX_BYTES + 1), output,
+      '-map', `0:${video.index}`, '-map', `0:${audio.index}`,
+      ...(copyVideo ? ['-c:v', 'copy'] : [
+        '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+        '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
+      ]),
+      '-c:a', copyAudio ? 'copy' : 'aac', '-movflags', '+faststart', '-fs', String(YOUTUBE_MAX_BYTES + 1), output,
     ], duration, cancelPath, expiresAt, onProgress);
   } catch (error) {
     if (Date.now() >= expiresAt) throw new YoutubeLimitError();

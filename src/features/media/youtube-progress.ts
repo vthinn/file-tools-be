@@ -11,6 +11,14 @@ export class YoutubeProgress {
   private streams = new Map<string, Stream>();
   private percent = 0;
 
+  get knownBytes() {
+    let bytes = 0;
+    for (const stream of this.streams.values()) {
+      if (!stream.estimated) bytes += stream.total ?? 0;
+    }
+    return bytes;
+  }
+
   read(line: string): YoutubeProgressStatus | undefined {
     if (line.startsWith('streams:')) {
       try {
