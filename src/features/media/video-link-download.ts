@@ -56,6 +56,7 @@ export async function downloadDirectVideo(input: string, directory: string, canc
   let bytes = 0;
   let verifyDecode = false;
   let requireAudio = false;
+  let inputFormat: 'mov' | 'mpegts' = 'mov';
   try {
     const hosts = directVideoHosts();
     const supplied = await readFile(input, 'utf8');
@@ -69,6 +70,14 @@ export async function downloadDirectVideo(input: string, directory: string, canc
       source = downloaded.path;
       bytes = downloaded.bytes;
       requireAudio = true;
+      if (target.provider === 'dailymotion') {
+        const file = await open(source);
+        try {
+          const header = Buffer.alloc(377);
+          await file.read(header);
+          if (header[0] === 0x47 && header[188] === 0x47 && header[376] === 0x47) inputFormat = 'mpegts';
+        } finally { await file.close(); }
+      }
     }
   } catch (error) {
     if (error instanceof VideoLinkError) throw error;
@@ -81,7 +90,7 @@ export async function downloadDirectVideo(input: string, directory: string, canc
   report({ stage: 'mux' });
   try {
     const inputHadAudio = await prepareYoutubeMp4(source, output, cancel, deadline,
-      progress => report({ stage: 'encode', progress }), { allowSilent: !requireAudio, verifyDecode });
+      progress => report({ stage: 'encode', progress }), { allowSilent: !requireAudio, verifyDecode, inputFormat });
     return { bytes, inputHadAudio };
   } catch (error) {
     throw new VideoLinkError(error instanceof YoutubeLimitError ? 'DOWNLOAD_LIMIT' : 'OUTPUT_INVALID');

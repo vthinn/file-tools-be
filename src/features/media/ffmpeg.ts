@@ -346,10 +346,11 @@ export async function mergeVideos(
 
 export async function prepareYoutubeMp4(
   source: string, output: string, cancelPath: string, expiresAt: number, onProgress: (value: number) => void = () => {},
-  options?: { allowSilent: boolean; verifyDecode?: boolean },
+  options?: { allowSilent: boolean; verifyDecode?: boolean; inputFormat?: 'mov' | 'mpegts' },
 ) {
   if ((await stat(source)).size > YOUTUBE_MAX_BYTES || Date.now() >= expiresAt) throw new YoutubeLimitError();
-  const info = await probe(source);
+  const inputFormat = options?.inputFormat ?? 'mov';
+  const info = await probe(source, inputFormat);
   const video = info.streams.find(stream => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
   const audio = info.streams.find(stream => stream.codec_type === 'audio');
   const duration = Number(info.format.duration);
@@ -361,11 +362,11 @@ export async function prepareYoutubeMp4(
   if (await wasCancelled(cancelPath)) throw new Error(mediaErrors.output);
   const copyVideo = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p';
   const copyAudio = !audio || audio.codec_name === 'aac';
-  if (copyVideo && copyAudio) {
+  if (copyVideo && copyAudio && inputFormat === 'mov') {
     if (options?.allowSilent || options?.verifyDecode) {
       await runEncode([
         '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-progress', 'pipe:1',
-        '-protocol_whitelist', 'file', '-threads', '2', '-f', 'mov', '-i', source,
+        '-protocol_whitelist', 'file', '-threads', '2', '-f', inputFormat, '-i', source,
         '-map', `0:${video.index}`, ...(audio ? ['-map', `0:${audio.index}`] : []),
         ...(options.verifyDecode ? [] : ['-c', 'copy']), '-f', 'null', '-',
       ], duration, cancelPath, expiresAt, onProgress);
@@ -377,7 +378,7 @@ export async function prepareYoutubeMp4(
   onProgress(0);
   try {
     await runEncode([
-      '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', source,
+      '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-stats_period', '0.5', '-progress', 'pipe:1', '-protocol_whitelist', 'file', '-f', inputFormat, '-i', source,
       '-map', `0:${video.index}`, ...(audio ? ['-map', `0:${audio.index}`] : []),
       ...(copyVideo ? ['-c:v', 'copy'] : [
         '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',

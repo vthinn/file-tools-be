@@ -156,3 +156,11 @@ Chạy lệnh dưới đây để thử mẫu Vimeo qua API local và kiểm tra
 ```sh
 python3 tests/social_download_local.py 'https://vimeo.com/22439234'
 ```
+
+### Video công khai trên Dailymotion
+
+Đặt `VIDEO_LINK_DAILYMOTION=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` backend rồi chạy `yarn dev --build`. Công cụ Tải video từ liên kết nhận URL của một video hoặc link rút gọn `dai.ly`. Worker tải MP4 hoặc HLS qua các máy chủ Dailymotion đã duyệt và xuất MP4 H.264/AAC. Playlist, livestream và nội dung cần đăng nhập nằm ngoài phạm vi.
+
+```sh
+python3 tests/social_download_local.py 'https://dai.ly/x94cnnk'
+```

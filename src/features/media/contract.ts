@@ -211,4 +211,19 @@ export function vimeoVideoLink(value: string): { kind: 'video'; key: string } | 
   return video ? { kind: 'video', key: 'video:' + video[1] } : null;
 }
 
-export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter' | 'vimeo';
+export function isDailymotionVideoHost(hostname: string) {
+  return ['dailymotion.com', 'www.dailymotion.com', 'dai.ly'].includes(hostname);
+}
+
+export function dailymotionVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isDailymotionVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  if (url.searchParams.has('playlist') || url.searchParams.has('password')) return null;
+  const pattern = url.hostname === 'dai.ly' ? /^\/([a-z0-9]{1,24})\/?$/i : /^\/(?:embed\/)?video\/([a-z0-9]{1,24})\/?$/i;
+  const video = pattern.exec(url.pathname);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
+
+export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter' | 'vimeo' | 'dailymotion';
