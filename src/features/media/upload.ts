@@ -29,7 +29,8 @@ function optionsFrom(request: Request, filename: string): MediaOptions | null {
   const tool = url.searchParams.get('tool');
   if (tool === 'youtube') {
     const videoId = url.searchParams.get('videoId') ?? '';
-    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? { tool, videoId } : null;
+    const format = url.searchParams.get('format') ?? 'mp4';
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) && (format === 'mp4' || format === 'mp3') ? { tool, videoId, format } : null;
   }
   if (tool === 'extract-audio') {
     const formats = url.searchParams.getAll('format');
@@ -81,7 +82,7 @@ function sameConversion(stored: MediaOptions, requested: MediaOptions) {
     return stored.tool === 'download-link' && requested.tool === 'download-link' && stored.fingerprint === requested.fingerprint;
   }
   if (stored.tool === 'youtube' || requested.tool === 'youtube') {
-    return stored.tool === 'youtube' && requested.tool === 'youtube' && stored.videoId === requested.videoId;
+    return stored.tool === 'youtube' && requested.tool === 'youtube' && stored.videoId === requested.videoId && (stored.format ?? 'mp4') === (requested.format ?? 'mp4');
   }
   if (stored.tool === 'extract-audio' || requested.tool === 'extract-audio') {
     return stored.tool === 'extract-audio' && requested.tool === 'extract-audio' && stored.format === requested.format;
@@ -136,11 +137,14 @@ export async function createMediaJob(request: Request) {
         chunks.push(value);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const format = body?.format ?? 'mp4';
+      if (format !== 'mp4' && format !== 'mp3') return json({ error: 'Định dạng đầu ra không hợp lệ.' }, 400);
       directUrl = acceptedVideoLink(body?.url).href;
       options = {
         tool: 'download-link',
+        format,
         source: registeredVideoProvider(directUrl),
-        fingerprint: createHmac('sha256', request.headers.get('x-job-token')!).update(directUrl).digest('hex'),
+        fingerprint: createHmac('sha256', request.headers.get('x-job-token')!).update(format === 'mp3' ? 'mp3:' + directUrl : directUrl).digest('hex'),
       };
     } catch (error) {
       const blocked = error instanceof VideoLinkError && error.code === 'SOURCE_BLOCKED';

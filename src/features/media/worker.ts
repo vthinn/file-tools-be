@@ -33,7 +33,8 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
   const source = join(dir, VIDEO_SOURCE);
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
-    const filename = options.tool === 'extract-audio' ? `output.${options.format}` : 'output.mp4';
+    const audioDownload = (options.tool === 'youtube' || options.tool === 'download-link') && options.format === 'mp3';
+    const filename = audioDownload ? 'output.mp3' : options.tool === 'extract-audio' ? `output.${options.format}` : 'output.mp4';
     const output = join(attempt, filename);
     await job.updateProgress(0);
     const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
@@ -43,9 +44,20 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
       let stage: YoutubeProgressStatus['stage'] | undefined;
       let lastUpdate = 0;
       let pending = Promise.resolve();
+      let previous: { bytes: number; time: number } | undefined;
       const report = (progress: YoutubeProgressStatus) => {
         const now = Date.now();
         if (stage === progress.stage && now - lastUpdate < 500) return;
+        if (progress.stage === 'download' && progress.downloadedBytes !== undefined) {
+          const bytes = progress.downloadedBytes;
+          if (previous && bytes > previous.bytes && now > previous.time) {
+            const speed = (bytes - previous.bytes) * 1000 / (now - previous.time);
+            const percent = progress.progress;
+            progress = { ...progress, speedBytesPerSecond: speed,
+              ...(percent && percent > 0 ? { remainingSeconds: Math.ceil(bytes * (100 / percent - 1) / speed) } : {}) };
+          }
+          previous = { bytes, time: now };
+        }
         stage = progress.stage;
         lastUpdate = now;
         pending = pending.then(() => job.updateProgress(progress)).catch(() => {});
@@ -54,11 +66,18 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
         ? await downloadDirectVideo(join(dir, VIDEO_LINK_INPUT), attempt, cancel, deadline, report)
         : undefined;
       if (options.tool === 'youtube') await downloadYoutube(options.videoId, attempt, cancel, deadline, report);
+      if (audioDownload) {
+        const mp4 = join(attempt, 'output.mp4');
+        const input = await inspectInput(mp4, undefined, true);
+        report({ stage: 'encode', progress: 0 });
+        await extractAudio(mp4, output, input, 'mp3', cancel, deadline, progress => report({ stage: 'encode', progress }));
+        await rm(mp4);
+      }
       await pending;
       if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
       const bytes = (await stat(output)).size;
       if (!bytes) throw new Error('Empty video result');
-      return { file: `${basename(attempt)}/output.mp4`, inputBytes: direct?.bytes ?? bytes, outputBytes: bytes, ...(direct ? { inputHadAudio: direct.inputHadAudio } : {}) };
+      return { file: `${basename(attempt)}/${filename}`, inputBytes: direct?.bytes ?? bytes, outputBytes: bytes, ...(direct ? { inputHadAudio: direct.inputHadAudio } : {}) };
     }
     if (options.tool === 'merge') {
       const count = job.data.clipCount ?? 0;

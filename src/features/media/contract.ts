@@ -75,6 +75,8 @@ export type YoutubeProgressStatus = {
   progress?: number;
   estimated?: boolean;
   downloadedBytes?: number;
+  speedBytesPerSecond?: number;
+  remainingSeconds?: number;
 };
 
 export type VideoStatus = Partial<YoutubeProgressStatus> & {

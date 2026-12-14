@@ -42,16 +42,24 @@ export async function GET(request: Request) {
       status.error = reason || (tool === 'merge' && job.failedReason.startsWith('Clip '))
         ? job.failedReason : tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output;
     }
-    if (state === 'failed' && job.data.options.tool === 'youtube') {
+    if (state === 'failed' && job.data.options.tool === 'youtube' && status.errorCode === 'VIDEO_PROCESSING_FAILED') {
       const limited = job.failedReason === YOUTUBE_LIMIT_ERROR;
       status.errorCode = limited ? 'YOUTUBE_LIMIT' : 'YOUTUBE_UNAVAILABLE';
       status.error = limited ? YOUTUBE_LIMIT_ERROR : 'Không tải được video này từ YouTube.';
     }
-    if (state === 'failed' && job.data.options.tool === 'download-link') {
+    if (state === 'failed' && job.data.options.tool === 'download-link' && status.errorCode === 'VIDEO_PROCESSING_FAILED') {
       const code = job.failedReason;
       status.errorCode = ['SOURCE_BLOCKED', 'SOURCE_EXPIRED', 'SOURCE_UNAVAILABLE', 'ACCESS_REQUIRED', 'MULTIPLE_VIDEOS', 'DOWNLOAD_LIMIT', 'OUTPUT_INVALID'].includes(code)
         ? code : 'SOURCE_UNAVAILABLE';
-      status.error = 'Không tải được MP4 từ nguồn này.';
+      const messages: Record<string, string> = {
+        SOURCE_BLOCKED: 'Nguồn video chưa được hỗ trợ.',
+        SOURCE_EXPIRED: 'Liên kết nguồn đã hết hạn.',
+        ACCESS_REQUIRED: 'Nguồn yêu cầu quyền truy cập.',
+        MULTIPLE_VIDEOS: 'Hãy chọn liên kết của một video.',
+        DOWNLOAD_LIMIT: 'Video vượt giới hạn dung lượng hoặc thời gian.',
+        OUTPUT_INVALID: 'Nguồn trả về tệp video không hợp lệ.',
+      };
+      status.error = messages[status.errorCode] ?? 'Không tải được video từ nguồn này.';
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
