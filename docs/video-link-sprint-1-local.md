@@ -18,7 +18,7 @@ Những lệnh sau tạo stack `file-tools-link-qa` với cổng 3180. Địa ch
 ```sh
 export VIDEO_LINK_DIRECT_HOSTS=interactive-examples.mdn.mozilla.net,localhost
 export FILE_TOOLS_API_PORT=3180 JOB_TTL_SECONDS=45 JOB_SWEEP_SECONDS=1
-docker compose -p file-tools-link-qa -f compose.yaml -f compose.dev.yaml up -d --wait postgres migrate redis
+docker compose -p file-tools-link-qa -f compose.yaml -f compose.dev.yaml up -d --wait postgres migrate redis video-download-runner
 docker compose -p file-tools-link-qa -f compose.yaml -f compose.dev.yaml up -d --build --wait --no-deps api media-worker video-download-worker
 TEST_VIDEO_LINK_EXPIRY=1 python3 tests/video_link_local.py
 ```

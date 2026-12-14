@@ -1,15 +1,19 @@
-import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
-import { createServer } from 'node:http';
-import { connect, type AddressInfo, type Socket } from 'node:net';
-import { readdir, rm, stat } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { createServer, request, type IncomingMessage } from 'node:http';
+import { connect, type Socket } from 'node:net';
+import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { dailymotionVideoLink, isDailymotionVideoHost, facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, isVimeoVideoHost, tiktokVideoLink, twitterVideoLink, vimeoVideoLink, type SocialVideoProvider } from './contract';
 import { selectPublicAddress, VideoLinkError } from './video-link-url';
 import type { YoutubeProgressStatus } from './contract';
 import { YoutubeProgress } from './youtube-progress';
 import { YOUTUBE_ATTEMPT_BYTES, YOUTUBE_MAX_BYTES } from './youtube-limits';
+import { VIDEO_EGRESS_SOCKET, VIDEO_PROXY_PORT, VIDEO_RUNNER_SOCKET } from './video-download-ipc';
 
 const httpsMp4 = 'b[ext=mp4][protocol=https]';
 const httpsSplit = 'bv[ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]';
@@ -93,18 +97,18 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
       });
     }).catch(() => client.destroy());
   });
-  await new Promise<void>((resolve, reject) => {
-    proxy.once('error', reject);
-    proxy.listen(0, '127.0.0.1', resolve);
-  });
   try {
-    const { port } = proxy.address() as AddressInfo;
+    await rm(VIDEO_EGRESS_SOCKET, { force: true });
+    await new Promise<void>((resolve, reject) => {
+      proxy.once('error', reject);
+      proxy.listen(VIDEO_EGRESS_SOCKET, resolve);
+    });
     let rejectedFormat: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       const excluded = rejectedFormat ? '[format_id!=' + rejectedFormat + ']' : '';
       const selector = provider === 'instagram' && attempt === 1 ? httpsMp4 + '/' + httpsSplit : source.formats;
       const formats = selector.replaceAll('[protocol=https]', '[protocol=https]' + excluded);
-      const result = await runDownload(url, provider, directory, signal, port, filter.join(' & '), formats, report);
+      const result = await runDownload(url, provider, directory, signal, filter.join(' & '), formats, report);
       if (result.ok) {
         const path = join(directory, 'social.mp4');
         const file = await stat(path).catch(() => undefined);
@@ -119,9 +123,6 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
       } else if (provider !== 'instagram' || !result.transientDownloadFailure || !result.startedDownload) {
         break;
       }
-      for (const name of await readdir(directory)) {
-        if (name.startsWith('social.')) await rm(join(directory, name), { force: true });
-      }
     }
     throw new VideoLinkError('SOURCE_UNAVAILABLE');
   } finally {
@@ -130,11 +131,33 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
   }
 }
 
+async function runnerRequest(path: string, signal: AbortSignal, args?: string[]) {
+  for (;;) {
+    const response = await new Promise<IncomingMessage>((resolve, reject) => {
+      const outgoing = request({
+        socketPath: VIDEO_RUNNER_SOCKET, path, method: args ? 'POST' : 'GET', signal,
+      }, resolve);
+      outgoing.once('error', reject);
+      outgoing.end(args ? JSON.stringify(args) : undefined);
+    });
+    if (response.statusCode === 200) return response;
+    response.resume();
+    if (response.statusCode !== 409 || !args) {
+      throw new VideoLinkError(response.statusCode === 404 ? 'OUTPUT_INVALID' : 'SOURCE_UNAVAILABLE');
+    }
+    // The previous request may have been cancelled while the runner was still cleaning up.
+    await wait(100, undefined, { signal });
+  }
+}
+
 async function runDownload(url: URL, provider: SocialVideoProvider, directory: string, signal: AbortSignal,
-  port: number, filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
+  filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
   signal.throwIfAborted();
   const extractor = /^(instagram|twitter|vimeo|dailymotion)$/.test(provider) ? provider + '$' : provider + '.*';
-  const child = spawn('/opt/yt/bin/yt-dlp', [
+  const id = randomBytes(16).toString('hex');
+  const limit = new AbortController();
+  const transferSignal = AbortSignal.any([signal, limit.signal]);
+  const response = await runnerRequest('/run/' + id, transferSignal, [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-js-runtimes',
     '--no-playlist', '--no-flat-playlist', '--abort-on-error', '--fixup', 'never',
     '--socket-timeout', provider === 'instagram' ? '6' : '12', '--retries', '0',
@@ -142,7 +165,7 @@ async function runDownload(url: URL, provider: SocialVideoProvider, directory: s
     // Keep HLS requests in yt-dlp's proxy. Block an FFmpeg network fallback.
     ...(provider === 'vimeo' || provider === 'dailymotion' ? ['--downloader', 'm3u8:native',
       '--downloader-args', 'ffmpeg_i:-protocol_whitelist file', '--abort-on-unavailable-fragments'] : []),
-    '--proxy', 'http://127.0.0.1:' + port,
+    '--proxy', 'http://127.0.0.1:' + VIDEO_PROXY_PORT,
     '--use-extractors', extractor, '--match-filter', filter,
     ...(provider === 'twitter' ? ['--playlist-items', '1'] : []),
     '--downloader', 'native', '--max-filesize', String(YOUTUBE_MAX_BYTES),
@@ -152,21 +175,13 @@ async function runDownload(url: URL, provider: SocialVideoProvider, directory: s
     '--progress-template', 'postprocess:stage:%(progress.postprocessor)s|%(progress.status)s',
     '--merge-output-format', 'mp4', '--postprocessor-args', 'Merger+ffmpeg_i:-protocol_whitelist file -f mov',
     '-f', formats, '-o', 'social.%(ext)s', '--', url.href,
-  ], { cwd: directory, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { NODE_ENV: 'production', PATH: '/usr/bin:/bin', NO_PROXY: '' } });
+  ]);
   const progress = new YoutubeProgress();
   let formatId: string | undefined;
   let forbidden = false;
-  let tooLarge = false;
   let startedDownload = false;
   let transientDownloadFailure = false;
-  const stop = () => {
-    if (!child.pid) return;
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Process group already exited. */ }
-  };
-  const stdout = createInterface({ input: child.stdout });
-  const stderr = createInterface({ input: child.stderr });
-  stdout.on('line', line => {
+  function readProgress(line: string) {
     if (line.startsWith('streams:')) {
       startedDownload = true;
       try {
@@ -176,28 +191,44 @@ async function runDownload(url: URL, provider: SocialVideoProvider, directory: s
     }
     const value = progress.read(line);
     if (progress.knownBytes > YOUTUBE_MAX_BYTES || (value?.downloadedBytes ?? 0) > YOUTUBE_MAX_BYTES) {
-      tooLarge = true;
-      stop();
+      limit.abort(new VideoLinkError('DOWNLOAD_LIMIT'));
     } else if (value) report(value);
-  });
-  stderr.on('line', line => {
+  }
+  function readDiagnostic(line: string) {
     if (/HTTP Error 403\b/.test(line)) forbidden = true;
     if (startedDownload && /HTTP Error 5[0-9]{2}\b|timed? out|\bETIMEDOUT\b/i.test(line)) {
       transientDownloadFailure = true;
     }
-  });
-  signal.addEventListener('abort', stop, { once: true });
+  }
+  const lines = createInterface({ input: response });
+  let ok: boolean | undefined;
   try {
-    const ok = await new Promise<boolean>((resolve, reject) => {
-      child.once('error', reject);
-      child.once('close', code => resolve(code === 0));
-    });
+    for await (const value of lines) {
+      const event = JSON.parse(value);
+      if (event.stream === 'stdout') readProgress(event.line);
+      else if (event.stream === 'stderr') readDiagnostic(event.line);
+      else if (event.limited) throw new VideoLinkError('DOWNLOAD_LIMIT');
+      else ok = event.ok;
+    }
     signal.throwIfAborted();
-    if (tooLarge) throw new VideoLinkError('DOWNLOAD_LIMIT');
+    limit.signal.throwIfAborted();
+    if (ok === undefined) throw new VideoLinkError('SOURCE_UNAVAILABLE');
+    if (ok) {
+      const file = await runnerRequest('/result/' + id, signal);
+      const length = Number(file.headers['content-length']);
+      if (!Number.isSafeInteger(length) || length <= 0 || length > YOUTUBE_MAX_BYTES) {
+        file.destroy();
+        throw new VideoLinkError('OUTPUT_INVALID');
+      }
+      await pipeline(file, createWriteStream(join(directory, 'social.mp4'), { flags: 'wx', mode: 0o600 }), { signal });
+    }
     return { ok, formatId, forbidden, startedDownload, transientDownloadFailure };
+  } catch (error) {
+    signal.throwIfAborted();
+    limit.signal.throwIfAborted();
+    throw error;
   } finally {
-    signal.removeEventListener('abort', stop);
-    stdout.close();
-    stderr.close();
+    lines.close();
+    response.destroy();
   }
 }

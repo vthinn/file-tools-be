@@ -88,6 +88,8 @@ export async function resolveVideoSource(value: string, hosts: Set<string>): Pro
   } catch (error) {
     if (!(error instanceof VideoLinkError) || error.code !== 'ACCESS_REQUIRED' ||
         process.env.VIDEO_LINK_AUTO_EXTRACT !== '1') throw error;
+    // Only the registered alias identifies the canonical type of a Facebook share.
+    if (provider === 'facebook' && facebookVideoLink(url.href)?.kind === 'share') throw error;
   }
   return { url, provider };
 }

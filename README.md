@@ -111,7 +111,7 @@ Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-spr
 
 ### Tự tìm MP4 từ trang Facebook hoặc TikTok trên local
 
-Đặt `VIDEO_LINK_AUTO_EXTRACT=1` cùng các cờ cho nguồn cần thử trong `.env` (`VIDEO_LINK_FACEBOOK_REELS=1`, `VIDEO_LINK_TIKTOK=1`), rồi chạy `yarn dev --build`. Worker ưu tiên URL MP4 trong danh mục đã cấu hình. Với video ngoài danh mục, yt-dlp tải trực tiếp qua proxy giới hạn hostname và địa chỉ IP công khai. Facebook hỗ trợ MP4 có sẵn hình và tiếng hoặc hai luồng MP4/M4A qua HTTPS. Nếu CDN TikTok trả 403 khi tải định dạng đã chọn, worker thử một định dạng HTTPS khác mà TikTok công bố. Worker kiểm tra cả hình lẫn tiếng và chuẩn hóa sang H.264/AAC trước khi trả kết quả.
+Đặt `VIDEO_LINK_AUTO_EXTRACT=1` cùng các cờ cho nguồn cần thử trong `.env` (`VIDEO_LINK_FACEBOOK_REELS=1`, `VIDEO_LINK_TIKTOK=1`), rồi chạy `yarn dev --build`. Worker ưu tiên URL MP4 trong danh mục đã cấu hình. Link chia sẻ Facebook cần alias trong danh mục để xác định và kiểm tra cờ của video hoặc Reel đích. Với URL video hoặc Reel trực tiếp ngoài danh mục, yt-dlp chạy trong container riêng và đi qua proxy Unix socket giới hạn hostname và địa chỉ IP công khai. Facebook hỗ trợ MP4 có sẵn hình và tiếng hoặc hai luồng MP4/M4A qua HTTPS. Nếu CDN TikTok trả 403 khi tải định dạng đã chọn, worker thử một định dạng HTTPS khác mà TikTok công bố. Worker kiểm tra cả hình lẫn tiếng và chuẩn hóa sang H.264/AAC trước khi trả kết quả.
 
 Chạy kiểm thử qua API local với hai mẫu dưới đây. Script xác nhận chữ ký MP4, kiểm tra codec và giải mã toàn bộ hình và tiếng bằng FFmpeg trong container.
 

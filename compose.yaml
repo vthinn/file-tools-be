@@ -1,3 +1,15 @@
+x-video-link-settings: &video-link-settings
+  VIDEO_LINK_AUTO_EXTRACT: ${VIDEO_LINK_AUTO_EXTRACT:-0}
+  VIDEO_LINK_DIRECT_HOSTS: ${VIDEO_LINK_DIRECT_HOSTS:-}
+  VIDEO_LINK_DAILYMOTION: ${VIDEO_LINK_DAILYMOTION:-0}
+  VIDEO_LINK_VIMEO: ${VIDEO_LINK_VIMEO:-0}
+  VIDEO_LINK_TWITTER: ${VIDEO_LINK_TWITTER:-0}
+  VIDEO_LINK_INSTAGRAM: ${VIDEO_LINK_INSTAGRAM:-0}
+  VIDEO_LINK_TIKTOK: ${VIDEO_LINK_TIKTOK:-0}
+  VIDEO_LINK_FACEBOOK_VIDEO: ${VIDEO_LINK_FACEBOOK_VIDEO:-0}
+  VIDEO_LINK_FACEBOOK_REELS: ${VIDEO_LINK_FACEBOOK_REELS:-0}
+  VIDEO_LINK_FACEBOOK_SHARE: ${VIDEO_LINK_FACEBOOK_SHARE:-0}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -59,8 +71,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 768m
     pids_limit: 96
-  media-worker:
-    build:
+  media-worker: &media-worker
+    image: ${COMPOSE_PROJECT_NAME}-media-worker
+    build: &media-build
       context: .
       target: media-worker
     environment:
@@ -78,6 +91,38 @@ services:
     mem_limit: 1024m
     cpus: 2
     pids_limit: 96
+  video-download-worker:
+    <<: *media-worker
+    environment:
+      <<: [*job-env, *video-link-settings]
+      MEDIA_JOB_DIR: /data/media
+      MEDIA_WORKER_MODE: download-link
+      VIDEO_LINK_TIKTOK_SOURCES: ${VIDEO_LINK_TIKTOK_SOURCES:-[]}
+      VIDEO_LINK_FACEBOOK_SOURCES: ${VIDEO_LINK_FACEBOOK_SOURCES:-[]}
+    volumes:
+      - media-data:/data/media
+      - video-download-ipc:/run/video-download
+    depends_on:
+      redis: {condition: service_healthy}
+      video-download-runner: {condition: service_healthy}
+  video-download-runner:
+    image: ${COMPOSE_PROJECT_NAME}-media-worker
+    build: *media-build
+    command: ["node", "--import", "tsx", "src/features/media/video-download-runner.ts"]
+    network_mode: none
+    volumes:
+      - video-download-ipc:/run/video-download
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1024m
+    cpus: 2
+    pids_limit: 96
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:http').get({socketPath:'/run/video-download/runner.sock',path:'/health'},r=>process.exit(r.statusCode===204?0:1)).on('error',()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 12
   pdf-worker:
     build:
       context: .
@@ -212,7 +257,7 @@ services:
       context: .
       target: api
     environment:
-      <<: *job-env
+      <<: [*job-env, *video-link-settings]
       PGHOST: postgres
       PGDATABASE: ${POSTGRES_DB:-filetools}
       PGUSER: ${POSTGRES_APP_USER:-filetools_app}
@@ -253,6 +298,7 @@ services:
       redis: {condition: service_healthy}
       word-worker: {condition: service_started}
       media-worker: {condition: service_started}
+      video-download-worker: {condition: service_started}
       pdf-worker: {condition: service_started}
       xlsx-worker: {condition: service_started}
       docx-worker: {condition: service_started}
@@ -294,6 +340,7 @@ volumes:
   redis-data:
   word-data:
   media-data:
+  video-download-ipc:
   pdf-data:
   pdf-key:
   caddy-data:

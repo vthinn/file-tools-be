@@ -22,6 +22,8 @@ docker compose --env-file .env.vps -f compose.yaml -f compose.vps.yaml up -d --b
 docker compose --env-file .env.vps -f compose.yaml -f compose.vps.yaml ps
 ```
 
+Luồng tải từ liên kết dùng `video-download-worker` và `video-download-runner`. Runner khởi động với mạng Docker ở chế độ `none`, gửi yêu cầu tải qua Unix socket tới proxy kiểm tra đích của worker, rồi chuyển tệp kết quả qua socket. Compose chờ runner sẵn sàng trước khi chạy worker. Bật từng nguồn trong `.env.vps` theo phần tải từ liên kết của [README](../README.md).
+
 Bản VPS luôn yêu cầu mã mời. Caddy lấy chứng chỉ HTTPS tự động và chỉ Caddy công bố cổng ra ngoài. Web, Redis và hai worker dùng mạng Docker. Dữ liệu Redis, chứng chỉ và hai thư mục job nằm trên volume riêng. Gỡ stack bằng `down` sẽ giữ các volume nếu không thêm `-v`.
 
 Xem [quy trình PostgreSQL và chuyển mã từ Redis](../docs/beta-postgres-cutover.md) trước khi nâng cấp một stack đã có mã mời.

@@ -130,7 +130,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/JobToken' }]
     get: *status
     post:
-      summary: Gửi video để xử lý hoặc tạo job tải MP4 từ liên kết
+      summary: Gửi video để xử lý hoặc tạo job tải MP4 hoặc MP3 từ liên kết
       security: [{ Cookie: [] }]
       parameters:
         - { in: query, name: tool, required: true, schema: { enum: [trim, compress, convert-mp4, merge, rotate, mute, reframe, extract-audio, youtube, download-link] } }
@@ -143,7 +143,7 @@ paths:
         - { in: query, name: start, schema: { type: number } }
         - { in: query, name: end, schema: { type: number } }
         - { in: query, name: preset, schema: { enum: [quality, small, target] } }
-        - { in: query, name: format, schema: { enum: [mp3, wav] }, description: Bắt buộc khi tool là extract-audio. }
+        - { in: query, name: format, schema: { enum: [mp3, mp4, wav] }, description: 'extract-audio bắt buộc chọn mp3 hoặc wav. youtube nhận mp3 hoặc mp4 và mặc định mp4. download-link nhận format trong JSON.' }
         - { in: query, name: targetBytes, schema: { type: integer, minimum: 1000000, maximum: 250000000 }, description: Bắt buộc khi preset là target. }
       requestBody:
         required: false
@@ -154,7 +154,8 @@ paths:
               type: object
               required: [url]
               properties:
-                url: { type: string, format: uri, maxLength: 4096, description: HTTPS từ hostname đã duyệt hoặc link Facebook và TikTok được cấu hình. }
+                url: { type: string, format: uri, maxLength: 4096, description: Link HTTPS từ nguồn đã bật hoặc hostname đã duyệt. }
+                format: { type: string, enum: [mp3, mp4], default: mp4 }
           application/octet-stream:
             schema: { type: string, format: binary }
           multipart/form-data:
