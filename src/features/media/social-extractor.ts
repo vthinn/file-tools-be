@@ -5,31 +5,38 @@ import { connect, type AddressInfo, type Socket } from 'node:net';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { facebookVideoLink, isFacebookVideoHost, isTikTokVideoHost, tiktokVideoLink } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, tiktokVideoLink, type SocialVideoProvider } from './contract';
 import { selectPublicAddress, VideoLinkError } from './video-link-url';
 import type { YoutubeProgressStatus } from './contract';
 import { YoutubeProgress } from './youtube-progress';
 import { YOUTUBE_ATTEMPT_BYTES, YOUTUBE_MAX_BYTES } from './youtube-limits';
 
-type Provider = 'facebook' | 'tiktok';
+const httpsMp4 = 'b[ext=mp4][protocol=https]';
+const httpsSplit = 'bv[ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]';
 const sources = {
-  facebook: { parse: facebookVideoLink, formats: 'b[ext=mp4][protocol=https]/bv[ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]' },
-  tiktok: { parse: tiktokVideoLink, formats: 'b[ext=mp4][protocol=https]' },
-} satisfies Record<Provider, { parse: typeof facebookVideoLink | typeof tiktokVideoLink; formats: string }>;
+  facebook: { parse: facebookVideoLink, formats: httpsMp4 + '/' + httpsSplit },
+  tiktok: { parse: tiktokVideoLink, formats: httpsMp4 },
+  instagram: { parse: instagramVideoLink, formats: httpsSplit + '/' + httpsMp4 },
+} satisfies Record<SocialVideoProvider, { parse: typeof facebookVideoLink | typeof tiktokVideoLink; formats: string }>;
 
-function mediaHost(host: string, provider: Provider) {
+function mediaHost(host: string, provider: SocialVideoProvider) {
+  if (provider === 'instagram') {
+    return host === 'cdninstagram.com' || host.endsWith('.cdninstagram.com') ||
+      /^instagram\.[a-z0-9.-]+\.fbcdn\.net$/.test(host);
+  }
   if (provider === 'tiktok' && /^v[0-9]+(?:-[a-z0-9]+)*\.tiktok\.com$/.test(host)) return true;
   return (provider === 'facebook' ? ['fbcdn.net'] : ['tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.com'])
     .some(domain => host === domain || host.endsWith('.' + domain));
 }
 
-function extractionHost(host: string, provider: Provider) {
-  return provider === 'facebook'
-    ? isFacebookVideoHost(host) || mediaHost(host, provider)
-    : isTikTokVideoHost(host) || host === 'api.tiktokv.com' || mediaHost(host, provider);
+function extractionHost(host: string, provider: SocialVideoProvider) {
+  if (mediaHost(host, provider)) return true;
+  if (provider === 'instagram') return isInstagramVideoHost(host) || host === 'i.instagram.com';
+  if (provider === 'facebook') return isFacebookVideoHost(host);
+  return isTikTokVideoHost(host) || host === 'api.tiktokv.com';
 }
 
-export async function downloadSocialVideo(url: URL, provider: Provider, directory: string, signal: AbortSignal,
+export async function downloadSocialVideo(url: URL, provider: SocialVideoProvider, directory: string, signal: AbortSignal,
   report: (progress: YoutubeProgressStatus) => void) {
   signal.throwIfAborted();
   const source = sources[provider];
@@ -80,7 +87,8 @@ export async function downloadSocialVideo(url: URL, provider: Provider, director
     let rejectedFormat: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       const excluded = rejectedFormat ? '[format_id!=' + rejectedFormat + ']' : '';
-      const formats = source.formats.replaceAll('[protocol=https]', '[protocol=https]' + excluded);
+      const selector = provider === 'instagram' && attempt === 1 ? httpsMp4 + '/' + httpsSplit : source.formats;
+      const formats = selector.replaceAll('[protocol=https]', '[protocol=https]' + excluded);
       const result = await runDownload(url, provider, directory, signal, port, filter.join(' & '), formats, report);
       if (result.ok) {
         const path = join(directory, 'social.mp4');
@@ -89,9 +97,13 @@ export async function downloadSocialVideo(url: URL, provider: Provider, director
         if (file.size > YOUTUBE_MAX_BYTES) throw new VideoLinkError('DOWNLOAD_LIMIT');
         return { path, bytes: file.size };
       }
-      if (attempt === 1 || provider !== 'tiktok' || !result.forbidden || !result.formatId) break;
-      // Re-extract a different advertised format without changing platform access settings.
-      rejectedFormat = result.formatId;
+      if (attempt === 1) break;
+      // Retry failures during the media download, after yt-dlp has selected a format.
+      if (provider === 'tiktok' && result.forbidden && result.formatId) {
+        rejectedFormat = result.formatId;
+      } else if (provider !== 'instagram' || !result.transientDownloadFailure || !result.startedDownload) {
+        break;
+      }
       for (const name of await readdir(directory)) {
         if (name.startsWith('social.')) await rm(join(directory, name), { force: true });
       }
@@ -103,14 +115,16 @@ export async function downloadSocialVideo(url: URL, provider: Provider, director
   }
 }
 
-async function runDownload(url: URL, provider: Provider, directory: string, signal: AbortSignal,
+async function runDownload(url: URL, provider: SocialVideoProvider, directory: string, signal: AbortSignal,
   port: number, filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
   signal.throwIfAborted();
   const child = spawn('/opt/yt/bin/yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-js-runtimes',
     '--no-playlist', '--no-flat-playlist', '--abort-on-error', '--fixup', 'never',
-    '--socket-timeout', '12', '--retries', '0', '--proxy', 'http://127.0.0.1:' + port,
-    '--use-extractors', provider + '.*', '--match-filter', filter,
+    '--socket-timeout', provider === 'instagram' ? '6' : '12', '--retries', '0',
+    ...(provider === 'instagram' ? ['--check-formats'] : []),
+    '--proxy', 'http://127.0.0.1:' + port,
+    '--use-extractors', provider === 'instagram' ? 'Instagram$' : provider + '.*', '--match-filter', filter,
     '--downloader', 'native', '--max-filesize', String(YOUTUBE_MAX_BYTES),
     '--newline', '--progress', '--no-simulate', '--restrict-filenames',
     '--print', 'before_dl:streams:{"requested_formats":%(requested_formats.:.{format_id,filesize,filesize_approx})j,"format_id":%(format_id)j,"filesize":%(filesize|null)s,"filesize_approx":%(filesize_approx|null)s}',
@@ -124,6 +138,8 @@ async function runDownload(url: URL, provider: Provider, directory: string, sign
   let formatId: string | undefined;
   let forbidden = false;
   let tooLarge = false;
+  let startedDownload = false;
+  let transientDownloadFailure = false;
   const stop = () => {
     if (!child.pid) return;
     try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Process group already exited. */ }
@@ -132,6 +148,7 @@ async function runDownload(url: URL, provider: Provider, directory: string, sign
   const stderr = createInterface({ input: child.stderr });
   stdout.on('line', line => {
     if (line.startsWith('streams:')) {
+      startedDownload = true;
       try {
         const id = JSON.parse(line.slice(8)).format_id;
         if (typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id)) formatId = id;
@@ -145,6 +162,9 @@ async function runDownload(url: URL, provider: Provider, directory: string, sign
   });
   stderr.on('line', line => {
     if (/HTTP Error 403\b/.test(line)) forbidden = true;
+    if (startedDownload && /HTTP Error 5[0-9]{2}\b|timed? out|\bETIMEDOUT\b/i.test(line)) {
+      transientDownloadFailure = true;
+    }
   });
   signal.addEventListener('abort', stop, { once: true });
   try {
@@ -154,7 +174,7 @@ async function runDownload(url: URL, provider: Provider, directory: string, sign
     });
     signal.throwIfAborted();
     if (tooLarge) throw new VideoLinkError('DOWNLOAD_LIMIT');
-    return { ok, formatId, forbidden };
+    return { ok, formatId, forbidden, startedDownload, transientDownloadFailure };
   } finally {
     signal.removeEventListener('abort', stop);
     stdout.close();

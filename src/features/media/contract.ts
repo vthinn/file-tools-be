@@ -166,3 +166,21 @@ export function tiktokVideoLink(value: string): { kind: 'video' | 'short'; key: 
   const video = !shortHost && /^\/@[A-Za-z0-9._]{1,128}\/video\/([0-9]{1,24})$/.exec(path);
   return video ? { kind: 'video', key: 'video:' + video[1] } : null;
 }
+
+
+export function isInstagramVideoHost(hostname: string) {
+  return hostname === 'instagram.com' || hostname === 'www.instagram.com';
+}
+
+export function instagramVideoLink(value: string): { kind: 'reel' | 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isInstagramVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const match = /^\/(?:[A-Za-z0-9._]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]{1,32})\/?$/.exec(url.pathname);
+  if (!match || url.pathname.startsWith('/share/') || url.pathname.startsWith('/stories/')) return null;
+  const kind = match[1].startsWith('reel') ? 'reel' : 'video';
+  return { kind, key: kind + ':' + match[2] };
+}
+
+export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram';

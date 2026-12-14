@@ -1,11 +1,16 @@
-import { facebookVideoLink, isFacebookVideoHost, isTikTokVideoHost, tiktokVideoLink } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, tiktokVideoLink, type SocialVideoProvider } from './contract';
 import { facebookLinkEnabled, resolveFacebookAsset } from './facebook-link';
 import { resolveTikTokAsset, tiktokDownloadsEnabled } from './tiktok-link';
 import { directVideoHosts, directVideoUrl, VideoLinkError } from './video-link-url';
 
-export function registeredVideoProvider(value: string) {
+export function instagramDownloadsEnabled() {
+  return process.env.VIDEO_LINK_INSTAGRAM === '1' && process.env.VIDEO_LINK_AUTO_EXTRACT === '1';
+}
+
+export function registeredVideoProvider(value: string): SocialVideoProvider | undefined {
   if (facebookVideoLink(value)) return 'facebook';
   if (tiktokVideoLink(value)) return 'tiktok';
+  if (instagramVideoLink(value)) return 'instagram';
   return undefined;
 }
 
@@ -25,13 +30,23 @@ export function acceptedVideoLink(value: unknown): URL {
     if (!tiktokVideoLink(url.href) || !tiktokDownloadsEnabled()) throw new VideoLinkError('SOURCE_BLOCKED');
     return url;
   }
+  if (hostname && isInstagramVideoHost(hostname)) {
+    const url = directVideoUrl(value, new Set([hostname]));
+    if (typeof value !== 'string' || !instagramVideoLink(value) || !instagramDownloadsEnabled()) {
+      throw new VideoLinkError('SOURCE_BLOCKED');
+    }
+    // Instagram share parameters are unnecessary for identifying the public post.
+    url.search = '';
+    return url;
+  }
   return directVideoUrl(value, directVideoHosts());
 }
 
-export async function resolveVideoSource(value: string, hosts: Set<string>): Promise<URL | { url: URL; provider: 'facebook' | 'tiktok' }> {
+export async function resolveVideoSource(value: string, hosts: Set<string>): Promise<URL | { url: URL; provider: SocialVideoProvider }> {
   const url = acceptedVideoLink(value);
   const provider = registeredVideoProvider(url.href);
   if (!provider) return directVideoUrl(url.href, hosts);
+  if (provider === 'instagram') return { url, provider };
   try {
     return provider === 'facebook' ? resolveFacebookAsset(url.href, hosts) : resolveTikTokAsset(url.href, hosts);
   } catch (error) {

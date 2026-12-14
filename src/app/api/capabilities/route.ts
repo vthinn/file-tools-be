@@ -1,6 +1,7 @@
 import { videoAudioExtractEnabled, videoTargetCompressionEnabled, videoReframeEnabled, videoEditsEnabled, videoConvertEnabled, videoMergeEnabled } from '../../../features/media/jobs';
 import { editablePptxEnabled } from '../../../features/pdf-pptx/jobs';
 import { scanXlsxEnabled } from '../../../features/pdf-xlsx/jobs';
+import { instagramDownloadsEnabled } from '../../../features/media/video-link-source';
 import { tiktokDownloadsEnabled } from '../../../features/media/tiktok-link';
 import { facebookLinkEnabled } from '../../../features/media/facebook-link';
 import { json } from '../../../features/job-runtime/http';
@@ -8,5 +9,5 @@ import { json } from '../../../features/job-runtime/http';
 export const dynamic = 'force-dynamic';
 
 export function GET() {
-  return json({ tiktokVideo: tiktokDownloadsEnabled(), facebookVideo: facebookLinkEnabled('video'), facebookReels: facebookLinkEnabled('reel'), facebookShare: facebookLinkEnabled('share'), videoAudioExtract: videoAudioExtractEnabled(), videoTargetCompression: videoTargetCompressionEnabled(), videoReframe: videoReframeEnabled(), videoEdits: videoEditsEnabled(), videoMerge: videoMergeEnabled(), videoConvert: videoConvertEnabled(), pdfStrongCompression: process.env.PDF_STRONG_COMPRESSION === '1', scanXlsx: scanXlsxEnabled(), editablePptx: editablePptxEnabled() });
+  return json({ instagramVideo: instagramDownloadsEnabled(), tiktokVideo: tiktokDownloadsEnabled(), facebookVideo: facebookLinkEnabled('video'), facebookReels: facebookLinkEnabled('reel'), facebookShare: facebookLinkEnabled('share'), videoAudioExtract: videoAudioExtractEnabled(), videoTargetCompression: videoTargetCompressionEnabled(), videoReframe: videoReframeEnabled(), videoEdits: videoEditsEnabled(), videoMerge: videoMergeEnabled(), videoConvert: videoConvertEnabled(), pdfStrongCompression: process.env.PDF_STRONG_COMPRESSION === '1', scanXlsx: scanXlsxEnabled(), editablePptx: editablePptxEnabled() });
 }

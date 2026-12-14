@@ -120,3 +120,17 @@ python3 tests/social_download_local.py \
   'https://www.facebook.com/reel/2405044800267387' \
   'https://www.tiktok.com/@scout2015/video/6718335390845095173'
 ```
+
+### Instagram Reels và Video
+
+Trong `.env`, đặt `VIDEO_LINK_INSTAGRAM=1` và `VIDEO_LINK_AUTO_EXTRACT=1`. Chạy lại `yarn dev --build` để cập nhật API và worker, rồi mở trang Tải video từ liên kết. Có thể dán URL HTTPS của một Reel, một bài đăng video hoặc một video IGTV trên Instagram. Worker dùng yt-dlp để kiểm tra các định dạng HTTPS được Instagram công bố trước khi chọn tệp hoặc cặp luồng. Nếu lỗi 5xx hoặc timeout xảy ra sau khi đã chọn định dạng, worker thử lại một lần với MP4 có sẵn hình tiếng được ưu tiên. Kết quả là MP4 H.264/AAC khi tải được cả hai track.
+
+Kiểm tra một Reel và một bài đăng có âm thanh mà bạn được phép tải bằng lệnh `python3 tests/social_download_local.py '<link-reel>' '<link-video>'`. Nếu Instagram yêu cầu đăng nhập hoặc CDN từ chối tải, giao diện sẽ báo lỗi nguồn.
+
+Lệnh dưới đây dùng hai mẫu đã tải thành công qua API local.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://www.instagram.com/reel/DfF3eqGSKKc/' \
+  'https://www.instagram.com/p/De7XCa_TJ4h/'
+```
