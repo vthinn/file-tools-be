@@ -62,10 +62,9 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
         lastUpdate = now;
         pending = pending.then(() => job.updateProgress(progress)).catch(() => {});
       };
-      const direct = options.tool === 'download-link'
+      const downloaded: { bytes: number; inputHadAudio?: boolean } = options.tool === 'download-link'
         ? await downloadDirectVideo(join(dir, VIDEO_LINK_INPUT), attempt, cancel, deadline, report)
-        : undefined;
-      if (options.tool === 'youtube') await downloadYoutube(options.videoId, attempt, cancel, deadline, report);
+        : await downloadYoutube(options.videoId, attempt, cancel, deadline, report);
       if (audioDownload) {
         const mp4 = join(attempt, 'output.mp4');
         const input = await inspectInput(mp4, undefined, true);
@@ -77,7 +76,7 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
       if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
       const bytes = (await stat(output)).size;
       if (!bytes) throw new Error('Empty video result');
-      return { file: `${basename(attempt)}/${filename}`, inputBytes: direct?.bytes ?? bytes, outputBytes: bytes, ...(direct ? { inputHadAudio: direct.inputHadAudio } : {}) };
+      return { file: `${basename(attempt)}/${filename}`, inputBytes: downloaded.bytes, outputBytes: bytes, inputHadAudio: downloaded.inputHadAudio };
     }
     if (options.tool === 'merge') {
       const count = job.data.clipCount ?? 0;
