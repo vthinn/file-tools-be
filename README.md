@@ -134,3 +134,15 @@ python3 tests/social_download_local.py \
   'https://www.instagram.com/reel/DfF3eqGSKKc/' \
   'https://www.instagram.com/p/De7XCa_TJ4h/'
 ```
+
+### Bài đăng video công khai trên X (Twitter)
+
+Đặt `VIDEO_LINK_TWITTER=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` của backend rồi chạy `yarn dev --build`. Dán link bài đăng HTTPS từ `x.com` hoặc `twitter.com` vào công cụ Tải video từ liên kết. Worker hiện hỗ trợ một video được X phục vụ dưới dạng MP4 HTTPS có hình và tiếng. Link hồ sơ, Spaces, livestream, playlist và video nhúng từ nền tảng khác nằm ngoài phạm vi này.
+
+Lệnh kiểm thử qua API local tải hai mẫu công khai và giải mã đầy đủ đầu ra.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://x.com/historyinmemes/status/1790637656616943991' \
+  'https://twitter.com/oshtru/status/1577855540407197696'
+```

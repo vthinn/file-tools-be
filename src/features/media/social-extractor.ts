@@ -5,7 +5,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, tiktokVideoLink, type SocialVideoProvider } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, tiktokVideoLink, twitterVideoLink, type SocialVideoProvider } from './contract';
 import { selectPublicAddress, VideoLinkError } from './video-link-url';
 import type { YoutubeProgressStatus } from './contract';
 import { YoutubeProgress } from './youtube-progress';
@@ -17,9 +17,11 @@ const sources = {
   facebook: { parse: facebookVideoLink, formats: httpsMp4 + '/' + httpsSplit },
   tiktok: { parse: tiktokVideoLink, formats: httpsMp4 },
   instagram: { parse: instagramVideoLink, formats: httpsSplit + '/' + httpsMp4 },
+  twitter: { parse: twitterVideoLink, formats: httpsMp4 },
 } satisfies Record<SocialVideoProvider, { parse: typeof facebookVideoLink | typeof tiktokVideoLink; formats: string }>;
 
 function mediaHost(host: string, provider: SocialVideoProvider) {
+  if (provider === 'twitter') return host === 'video.twimg.com';
   if (provider === 'instagram') {
     return host === 'cdninstagram.com' || host.endsWith('.cdninstagram.com') ||
       /^instagram\.[a-z0-9.-]+\.fbcdn\.net$/.test(host);
@@ -31,6 +33,7 @@ function mediaHost(host: string, provider: SocialVideoProvider) {
 
 function extractionHost(host: string, provider: SocialVideoProvider) {
   if (mediaHost(host, provider)) return true;
+  if (provider === 'twitter') return isTwitterVideoHost(host) || host === 'api.x.com' || host === 'cdn.syndication.twimg.com';
   if (provider === 'instagram') return isInstagramVideoHost(host) || host === 'i.instagram.com';
   if (provider === 'facebook') return isFacebookVideoHost(host);
   return isTikTokVideoHost(host) || host === 'api.tiktokv.com';
@@ -43,7 +46,12 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
   const requested = source.parse(url.href);
   if (!requested) throw new VideoLinkError('SOURCE_BLOCKED');
   const filter = ['!is_live', '!was_live', '!has_drm'];
-  if (requested.kind === 'video' || requested.kind === 'reel') filter.push('id = ' + requested.key.split(':')[1]);
+  if (provider === 'twitter') {
+    // Twitter's media ID differs from the ID of the submitted post.
+    filter.push('display_id = ' + requested.key.split(':')[1], '!playlist_id');
+  } else if (requested.kind === 'video' || requested.kind === 'reel') {
+    filter.push('id = ' + requested.key.split(':')[1]);
+  }
   let received = 0;
   const limit = new AbortController();
   signal = AbortSignal.any([signal, limit.signal]);
@@ -118,13 +126,15 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
 async function runDownload(url: URL, provider: SocialVideoProvider, directory: string, signal: AbortSignal,
   port: number, filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
   signal.throwIfAborted();
+  const extractor = provider === 'instagram' ? 'Instagram$' : provider === 'twitter' ? 'Twitter$' : provider + '.*';
   const child = spawn('/opt/yt/bin/yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-js-runtimes',
     '--no-playlist', '--no-flat-playlist', '--abort-on-error', '--fixup', 'never',
     '--socket-timeout', provider === 'instagram' ? '6' : '12', '--retries', '0',
     ...(provider === 'instagram' ? ['--check-formats'] : []),
     '--proxy', 'http://127.0.0.1:' + port,
-    '--use-extractors', provider === 'instagram' ? 'Instagram$' : provider + '.*', '--match-filter', filter,
+    '--use-extractors', extractor, '--match-filter', filter,
+    ...(provider === 'twitter' ? ['--playlist-items', '1'] : []),
     '--downloader', 'native', '--max-filesize', String(YOUTUBE_MAX_BYTES),
     '--newline', '--progress', '--no-simulate', '--restrict-filenames',
     '--print', 'before_dl:streams:{"requested_formats":%(requested_formats.:.{format_id,filesize,filesize_approx})j,"format_id":%(format_id)j,"filesize":%(filesize|null)s,"filesize_approx":%(filesize_approx|null)s}',

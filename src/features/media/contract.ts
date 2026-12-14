@@ -183,4 +183,17 @@ export function instagramVideoLink(value: string): { kind: 'reel' | 'video'; key
   return { kind, key: kind + ':' + match[2] };
 }
 
-export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram';
+export function isTwitterVideoHost(hostname: string) {
+  return /^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/.test(hostname);
+}
+
+export function twitterVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isTwitterVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const post = /^\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([0-9]{1,20})\/?$/.exec(url.pathname);
+  return post ? { kind: 'video', key: 'video:' + post[1] } : null;
+}
+
+export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter';
