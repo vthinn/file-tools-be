@@ -23,6 +23,10 @@ services:
     restart: unless-stopped
   media-worker:
     restart: unless-stopped
+  video-download-worker:
+    restart: unless-stopped
+  video-download-runner:
+    restart: unless-stopped
   pdf-worker:
     restart: unless-stopped
   api:

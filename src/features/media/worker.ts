@@ -1,3 +1,5 @@
+import { downloadDirectVideo } from './video-link-download';
+import { VideoLinkError } from './video-link-url';
 import { downloadYoutube } from './youtube';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -8,11 +10,12 @@ import { cleanExpiredJobs } from '../job-runtime/storage';
 import type { YoutubeProgressStatus } from './contract';
 import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
 import { checkOutput, encode, encodeTarget, extractAudio, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
-import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
+import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_DOWNLOAD_QUEUE, VIDEO_LINK_INPUT, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
 import type { MediaData, MediaResult } from './jobs';
 
 const connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
-const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
+const downloadsOnly = process.env.MEDIA_WORKER_MODE === 'download-link';
+const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD_QUEUE : MEDIA_QUEUE, async (job) => {
   if (!job.id || !/^[a-f0-9]{64}$/.test(job.id) || Date.now() >= job.data.expiresAt) {
     throw new UnrecoverableError('Job expired or invalid');
   }
@@ -23,32 +26,57 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   const deadline = Math.min(Date.now() + 5 * 60_000, job.data.expiresAt);
   const dir = join(MEDIA_DIR, job.id);
   const cancel = join(dir, 'cancelled');
-  if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+  if (await wasCancelled(cancel)) {
+    if (options.tool === 'download-link') await rm(join(dir, VIDEO_LINK_INPUT), { force: true });
+    throw new UnrecoverableError('Job cancelled');
+  }
   const source = join(dir, VIDEO_SOURCE);
   const attempt = await mkdtemp(join(dir, 'attempt-'));
   try {
-    const filename = options.tool === 'extract-audio' ? `output.${options.format}` : 'output.mp4';
+    const audioDownload = (options.tool === 'youtube' || options.tool === 'download-link') && options.format === 'mp3';
+    const filename = audioDownload ? 'output.mp3' : options.tool === 'extract-audio' ? `output.${options.format}` : 'output.mp4';
     const output = join(attempt, filename);
     await job.updateProgress(0);
     const reportProgress = (value: number) => { void job.updateProgress(value).catch(() => {}); };
     let inputHadAudio: boolean | undefined;
     let sources = [source];
-    if (options.tool === 'youtube') {
+    if (options.tool === 'youtube' || options.tool === 'download-link') {
       let stage: YoutubeProgressStatus['stage'] | undefined;
       let lastUpdate = 0;
       let pending = Promise.resolve();
-      await downloadYoutube(options.videoId, attempt, cancel, deadline, progress => {
+      let previous: { bytes: number; time: number } | undefined;
+      const report = (progress: YoutubeProgressStatus) => {
         const now = Date.now();
         if (stage === progress.stage && now - lastUpdate < 500) return;
+        if (progress.stage === 'download' && progress.downloadedBytes !== undefined) {
+          const bytes = progress.downloadedBytes;
+          if (previous && bytes > previous.bytes && now > previous.time) {
+            const speed = (bytes - previous.bytes) * 1000 / (now - previous.time);
+            const percent = progress.progress;
+            progress = { ...progress, speedBytesPerSecond: speed,
+              ...(percent && percent > 0 ? { remainingSeconds: Math.ceil(bytes * (100 / percent - 1) / speed) } : {}) };
+          }
+          previous = { bytes, time: now };
+        }
         stage = progress.stage;
         lastUpdate = now;
         pending = pending.then(() => job.updateProgress(progress)).catch(() => {});
-      });
+      };
+      const downloaded: { bytes: number; inputHadAudio?: boolean } = options.tool === 'download-link'
+        ? await downloadDirectVideo(join(dir, VIDEO_LINK_INPUT), attempt, cancel, deadline, report)
+        : await downloadYoutube(options.videoId, attempt, cancel, deadline, report);
+      if (audioDownload) {
+        const mp4 = join(attempt, 'output.mp4');
+        const input = await inspectInput(mp4, undefined, true);
+        report({ stage: 'encode', progress: 0 });
+        await extractAudio(mp4, output, input, 'mp3', cancel, deadline, progress => report({ stage: 'encode', progress }));
+        await rm(mp4);
+      }
       await pending;
       if (Date.now() >= job.data.expiresAt || await wasCancelled(cancel)) throw new UnrecoverableError('Job ended');
       const bytes = (await stat(output)).size;
-      if (!bytes) throw new Error('Empty YouTube result');
-      return { file: `${basename(attempt)}/output.mp4`, inputBytes: bytes, outputBytes: bytes };
+      if (!bytes) throw new Error('Empty video result');
+      return { file: `${basename(attempt)}/${filename}`, inputBytes: downloaded.bytes, outputBytes: bytes, inputHadAudio: downloaded.inputHadAudio };
     }
     if (options.tool === 'merge') {
       const count = job.data.clipCount ?? 0;
@@ -80,6 +108,7 @@ const worker = new Worker<MediaData, MediaResult>(MEDIA_QUEUE, async (job) => {
   } catch (error) {
     await rm(attempt, { recursive: true, force: true });
     if (await wasCancelled(cancel)) throw new UnrecoverableError('Job cancelled');
+    if (error instanceof VideoLinkError) throw new UnrecoverableError(error.code);
     if (error instanceof MediaInputError) throw new UnrecoverableError(error.message);
     throw error;
   }
@@ -91,8 +120,8 @@ worker.on('error', () => console.error('Media worker queue error'));
 function reap() {
   void cleanExpiredJobs(MEDIA_DIR, [MERGE_MANIFEST, VIDEO_SOURCE, 'input/options.json']).catch(() => console.error('Media cleanup failed'));
 }
-reap();
-const timer = setInterval(reap, JOB_SWEEP);
+if (!downloadsOnly) reap();
+const timer = downloadsOnly ? undefined : setInterval(reap, JOB_SWEEP);
 
 async function stop() {
   clearInterval(timer);

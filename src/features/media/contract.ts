@@ -71,10 +71,12 @@ export type VideoOptions =
   | { tool: 'convert-mp4'; sourceFormat: Mp4SourceFormat };
 
 export type YoutubeProgressStatus = {
-  stage: 'download' | 'mux' | 'encode';
+  stage: 'resolve' | 'download' | 'mux' | 'encode';
   progress?: number;
   estimated?: boolean;
   downloadedBytes?: number;
+  speedBytesPerSecond?: number;
+  remainingSeconds?: number;
 };
 
 export type VideoStatus = Partial<YoutubeProgressStatus> & {
@@ -120,3 +122,110 @@ export const mediaErrors = {
   range: 'Mốc cắt vượt quá thời lượng video hoặc đoạn cắt quá ngắn.',
   output: 'FFmpeg không xuất được MP4 đầy đủ trong giới hạn xử lý.',
 } as const;
+
+export type FacebookLinkKind = 'video' | 'reel' | 'share';
+
+export function isFacebookVideoHost(host: string) {
+  return ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'].includes(host);
+}
+
+export function facebookVideoLink(value: string): { kind: FacebookLinkKind; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isFacebookVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const path = url.pathname.replace(/\/$/, '');
+  if (url.hostname === 'fb.watch') {
+    return /^\/[A-Za-z0-9_-]{1,128}$/.test(path) ? { kind: 'share', key: 'fb.watch' + path } : null;
+  }
+
+  if (/^\/share\/(?:v|r)\/[A-Za-z0-9_-]{1,128}$/.test(path)) return { kind: 'share', key: path };
+  const reel = /^\/reel\/([0-9]{1,24})$/.exec(path);
+  if (reel) return { kind: 'reel', key: 'reel:' + reel[1] };
+  const video = /^\/(?:[A-Za-z0-9._-]+\/)?videos\/([0-9]{1,24})$/.exec(path);
+  if (video) return { kind: 'video', key: 'video:' + video[1] };
+  if (path === '/watch' || path === '/video.php') {
+    const ids = url.searchParams.getAll('v');
+    if (ids.length === 1 && /^[0-9]{1,24}$/.test(ids[0])) return { kind: 'video', key: 'video:' + ids[0] };
+  }
+  return null;
+}
+
+export function isTikTokVideoHost(host: string) {
+  return ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(host);
+}
+
+export function tiktokVideoLink(value: string): { kind: 'video' | 'short'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isTikTokVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const path = url.pathname.replace(/\/$/, '');
+  const shortHost = url.hostname === 'vm.tiktok.com' || url.hostname === 'vt.tiktok.com';
+  if (shortHost ? /^\/[A-Za-z0-9_-]{1,128}$/.test(path) : /^\/t\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
+    return { kind: 'short', key: url.hostname + path };
+  }
+  const video = !shortHost && /^\/@[A-Za-z0-9._]{1,128}\/video\/([0-9]{1,24})$/.exec(path);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
+
+
+export function isInstagramVideoHost(hostname: string) {
+  return hostname === 'instagram.com' || hostname === 'www.instagram.com';
+}
+
+export function instagramVideoLink(value: string): { kind: 'reel' | 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isInstagramVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const match = /^\/(?:[A-Za-z0-9._]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]{1,32})\/?$/.exec(url.pathname);
+  if (!match || url.pathname.startsWith('/share/') || url.pathname.startsWith('/stories/')) return null;
+  const kind = match[1].startsWith('reel') ? 'reel' : 'video';
+  return { kind, key: kind + ':' + match[2] };
+}
+
+export function isTwitterVideoHost(hostname: string) {
+  return /^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/.test(hostname);
+}
+
+export function twitterVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isTwitterVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  const post = /^\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([0-9]{1,20})\/?$/.exec(url.pathname);
+  return post ? { kind: 'video', key: 'video:' + post[1] } : null;
+}
+
+export function isVimeoVideoHost(hostname: string) {
+  return hostname === 'vimeo.com' || hostname === 'www.vimeo.com' || hostname === 'player.vimeo.com';
+}
+
+export function vimeoVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isVimeoVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  if ([...url.searchParams.keys()].some(key => /^(?:h|password|token|hash|unlisted_hash)$/i.test(key))) return null;
+  const pattern = url.hostname === 'player.vimeo.com' ? /^\/video\/([0-9]{1,20})\/?$/ : /^\/([0-9]{1,20})\/?$/;
+  const video = pattern.exec(url.pathname);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
+
+export function isDailymotionVideoHost(hostname: string) {
+  return ['dailymotion.com', 'www.dailymotion.com', 'dai.ly'].includes(hostname);
+}
+
+export function dailymotionVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isDailymotionVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  if (url.searchParams.has('playlist') || url.searchParams.has('password')) return null;
+  const pattern = url.hostname === 'dai.ly' ? /^\/([a-z0-9]{1,24})\/?$/i : /^\/(?:embed\/)?video\/([a-z0-9]{1,24})\/?$/i;
+  const video = pattern.exec(url.pathname);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
+
+export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter' | 'vimeo' | 'dailymotion';

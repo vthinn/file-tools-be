@@ -104,3 +104,63 @@ EDITABLE_PPTX_ENABLED=1 FILE_TOOLS_PORT=3185 FRONTEND_IMAGE=file-tools-frontend:
   docker compose --profile editable-pptx -p xuong-tep-ocr-qa up -d --build --wait
 python tests/pdf_to_editable_pptx.py http://127.0.0.1:3185 /tmp/pdf18-test ../file-tools-frontend/public/fonts/DejaVuSans.ttf
 ```
+
+## Tải video từ liên kết trên local
+
+Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-sprint-1-local.md), [cấu hình nguồn Facebook](docs/video-link-sprint-2-local.md) và [cấu hình nguồn TikTok](docs/video-link-sprint-3-local.md).
+
+### Tự tìm MP4 từ trang Facebook hoặc TikTok trên local
+
+Đặt `VIDEO_LINK_AUTO_EXTRACT=1` cùng các cờ cho nguồn cần thử trong `.env` (`VIDEO_LINK_FACEBOOK_REELS=1`, `VIDEO_LINK_TIKTOK=1`), rồi chạy `yarn dev --build`. Worker ưu tiên URL MP4 trong danh mục đã cấu hình. Link chia sẻ Facebook cần alias trong danh mục để xác định và kiểm tra cờ của video hoặc Reel đích. Với URL video hoặc Reel trực tiếp ngoài danh mục, yt-dlp chạy trong container riêng và đi qua proxy Unix socket giới hạn hostname và địa chỉ IP công khai. Facebook hỗ trợ MP4 có sẵn hình và tiếng hoặc hai luồng MP4/M4A qua HTTPS. Nếu CDN TikTok trả 403 khi tải định dạng đã chọn, worker thử một định dạng HTTPS khác mà TikTok công bố. Worker kiểm tra cả hình lẫn tiếng và chuẩn hóa sang H.264/AAC trước khi trả kết quả.
+
+Chạy kiểm thử qua API local với hai mẫu dưới đây. Script xác nhận chữ ký MP4, kiểm tra codec và giải mã toàn bộ hình và tiếng bằng FFmpeg trong container.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://www.facebook.com/reel/2405044800267387' \
+  'https://www.tiktok.com/@scout2015/video/6718335390845095173'
+```
+
+### Instagram Reels và Video
+
+Trong `.env`, đặt `VIDEO_LINK_INSTAGRAM=1` và `VIDEO_LINK_AUTO_EXTRACT=1`. Chạy lại `yarn dev --build` để cập nhật API và worker, rồi mở trang Tải video từ liên kết. Có thể dán URL HTTPS của một Reel, một bài đăng video hoặc một video IGTV trên Instagram. Worker dùng yt-dlp để kiểm tra các định dạng HTTPS được Instagram công bố trước khi chọn tệp hoặc cặp luồng. Nếu lỗi 5xx hoặc timeout xảy ra sau khi đã chọn định dạng, worker thử lại một lần với MP4 có sẵn hình tiếng được ưu tiên. Kết quả là MP4 H.264/AAC khi tải được cả hai track.
+
+Kiểm tra một Reel và một bài đăng có âm thanh mà bạn được phép tải bằng lệnh `python3 tests/social_download_local.py '<link-reel>' '<link-video>'`. Nếu Instagram yêu cầu đăng nhập hoặc CDN từ chối tải, giao diện sẽ báo lỗi nguồn.
+
+Lệnh dưới đây dùng hai mẫu đã tải thành công qua API local.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://www.instagram.com/reel/DfF3eqGSKKc/' \
+  'https://www.instagram.com/p/De7XCa_TJ4h/'
+```
+
+### Bài đăng video công khai trên X (Twitter)
+
+Đặt `VIDEO_LINK_TWITTER=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` của backend rồi chạy `yarn dev --build`. Dán link bài đăng HTTPS từ `x.com` hoặc `twitter.com` vào công cụ Tải video từ liên kết. Worker hiện hỗ trợ một video được X phục vụ dưới dạng MP4 HTTPS có hình và tiếng. Link hồ sơ, Spaces, livestream, playlist và video nhúng từ nền tảng khác nằm ngoài phạm vi này.
+
+Lệnh kiểm thử qua API local tải hai mẫu công khai và giải mã đầy đủ đầu ra.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://x.com/historyinmemes/status/1790637656616943991' \
+  'https://twitter.com/oshtru/status/1577855540407197696'
+```
+
+### Video công khai trên Vimeo
+
+Đặt `VIDEO_LINK_VIMEO=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` backend rồi chạy `yarn dev --build`. Công cụ Tải video từ liên kết nhận URL của một video trên `vimeo.com` hoặc `player.vimeo.com`. Worker dùng trình phát công khai của Vimeo, tải MP4 qua HTTPS hoặc ghép hai luồng HLS qua yt-dlp và FFmpeg. Video yêu cầu mật khẩu, link unlisted có mã truy cập, nội dung DRM, livestream và album nằm ngoài phạm vi.
+
+Chạy lệnh dưới đây để thử mẫu Vimeo qua API local và kiểm tra toàn bộ hình và tiếng của kết quả.
+
+```sh
+python3 tests/social_download_local.py 'https://vimeo.com/22439234'
+```
+
+### Video công khai trên Dailymotion
+
+Đặt `VIDEO_LINK_DAILYMOTION=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` backend rồi chạy `yarn dev --build`. Công cụ Tải video từ liên kết nhận URL của một video hoặc link rút gọn `dai.ly`. Worker tải MP4 hoặc HLS qua các máy chủ Dailymotion đã duyệt và xuất MP4 H.264/AAC. Playlist, livestream và nội dung cần đăng nhập nằm ngoài phạm vi.
+
+```sh
+python3 tests/social_download_local.py 'https://dai.ly/x94cnnk'
+```

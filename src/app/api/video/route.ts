@@ -5,7 +5,7 @@ import { json, unavailable } from '../../../features/job-runtime/http';
 import { jobId, jobState } from '../../../features/job-runtime/queue';
 import { MAX_VIDEO_SECONDS, mediaErrors } from '../../../features/media/contract';
 import type { VideoStatus } from '../../../features/media/contract';
-import { MEDIA_DIR, mediaQueue } from '../../../features/media/jobs';
+import { MEDIA_DIR, findMediaJob } from '../../../features/media/jobs';
 import { createMediaJob } from '../../../features/media/upload';
 import { YOUTUBE_LIMIT_ERROR } from '../../../features/media/youtube-limits';
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const id = jobId(request);
   if (!id) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
   try {
-    const job = await mediaQueue().getJob(id);
+    const job = await findMediaJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
     const current = jobState(job.data.expiresAt, await job.getState());
     const cancelled = current !== 'expired' &&
@@ -25,8 +25,9 @@ export async function GET(request: Request) {
     const status: VideoStatus = { state, expiresAt: job.data.expiresAt };
     if (state === 'running') {
       const progress = job.progress;
-      if (job.data.options.tool !== 'youtube' && typeof progress === 'number') status.progress = progress;
-      if (job.data.options.tool === 'youtube' && typeof progress === 'object' && progress && 'stage' in progress) {
+      const measured = job.data.options.tool === 'youtube' || job.data.options.tool === 'download-link';
+      if (!measured && typeof progress === 'number') status.progress = progress;
+      if (measured && typeof progress === 'object' && progress && 'stage' in progress) {
         Object.assign(status, progress);
       }
     }
@@ -41,10 +42,24 @@ export async function GET(request: Request) {
       status.error = reason || (tool === 'merge' && job.failedReason.startsWith('Clip '))
         ? job.failedReason : tool === 'extract-audio' ? mediaErrors.audioOutput : mediaErrors.output;
     }
-    if (state === 'failed' && job.data.options.tool === 'youtube') {
+    if (state === 'failed' && job.data.options.tool === 'youtube' && status.errorCode === 'VIDEO_PROCESSING_FAILED') {
       const limited = job.failedReason === YOUTUBE_LIMIT_ERROR;
       status.errorCode = limited ? 'YOUTUBE_LIMIT' : 'YOUTUBE_UNAVAILABLE';
       status.error = limited ? YOUTUBE_LIMIT_ERROR : 'Không tải được video này từ YouTube.';
+    }
+    if (state === 'failed' && job.data.options.tool === 'download-link' && status.errorCode === 'VIDEO_PROCESSING_FAILED') {
+      const code = job.failedReason;
+      status.errorCode = ['SOURCE_BLOCKED', 'SOURCE_EXPIRED', 'SOURCE_UNAVAILABLE', 'ACCESS_REQUIRED', 'MULTIPLE_VIDEOS', 'DOWNLOAD_LIMIT', 'OUTPUT_INVALID'].includes(code)
+        ? code : 'SOURCE_UNAVAILABLE';
+      const messages: Record<string, string> = {
+        SOURCE_BLOCKED: 'Nguồn video chưa được hỗ trợ.',
+        SOURCE_EXPIRED: 'Liên kết nguồn đã hết hạn.',
+        ACCESS_REQUIRED: 'Nguồn yêu cầu quyền truy cập.',
+        MULTIPLE_VIDEOS: 'Hãy chọn liên kết của một video.',
+        DOWNLOAD_LIMIT: 'Video vượt giới hạn dung lượng hoặc thời gian.',
+        OUTPUT_INVALID: 'Nguồn trả về tệp video không hợp lệ.',
+      };
+      status.error = messages[status.errorCode] ?? 'Không tải được video từ nguồn này.';
     }
     if (state === 'ready' && job.returnvalue) {
       const { inputBytes, outputBytes, inputHadAudio } = job.returnvalue;
@@ -60,7 +75,7 @@ export async function DELETE(request: Request) {
   const id = jobId(request);
   if (!id) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
   try {
-    const job = await mediaQueue().getJob(id);
+    const job = await findMediaJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
     const state = jobState(job.data.expiresAt, await job.getState());
     if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);

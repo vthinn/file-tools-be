@@ -2,7 +2,7 @@ import { json } from './http';
 import { jobRedis, JOB_TTL } from './queue';
 import { SESSION_ACTIVE_LIMIT, SESSION_HOURLY_LIMIT } from './session-limits';
 import { wordQueue } from '../word/jobs';
-import { mediaQueue } from '../media/jobs';
+import { mediaQueue, findMediaJob } from '../media/jobs';
 import { pdfQueue } from '../pdf-server/jobs';
 
 import { ocrQueue } from '../ocr/jobs';
@@ -59,7 +59,7 @@ async function reconcileMember(session: string, member: string, deadline: number
   const [kind, id] = member.split(':');
   if (!Object.hasOwn(queues, kind)) return;
   const queue = queues[kind as keyof typeof queues]();
-  const job = await queue.getJob(id);
+  const job = kind === 'video' ? await findMediaJob(id) : await queue.getJob(id);
   if (!job) {
     // Do not release an upload in progress. Reclaim the slot if its request
     // vanished without queuing a job, after the upload timeout and grace.

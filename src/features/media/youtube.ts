@@ -79,6 +79,9 @@ export async function downloadYoutube(id: string, directory: string, cancel: str
     diagnostics.close();
   }
   report({ stage: 'mux' });
-  await prepareYoutubeMp4(join(directory, 'source.mp4'), join(directory, 'output.mp4'), cancel, deadline,
+  const source = join(directory, 'source.mp4');
+  const { size: bytes } = await stat(source);
+  await prepareYoutubeMp4(source, join(directory, 'output.mp4'), cancel, deadline,
     value => report({ stage: 'encode', progress: value }));
+  return { bytes };
 }
