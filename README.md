@@ -108,3 +108,15 @@ python tests/pdf_to_editable_pptx.py http://127.0.0.1:3185 /tmp/pdf18-test ../fi
 ## Tải video từ liên kết trên local
 
 Xem [cách bật MP4 trực tiếp và kết quả Sprint 1](docs/video-link-sprint-1-local.md), [cấu hình nguồn Facebook](docs/video-link-sprint-2-local.md) và [cấu hình nguồn TikTok](docs/video-link-sprint-3-local.md).
+
+### Tự tìm MP4 từ trang Facebook hoặc TikTok trên local
+
+Đặt `VIDEO_LINK_AUTO_EXTRACT=1` cùng các cờ cho nguồn cần thử trong `.env` (`VIDEO_LINK_FACEBOOK_REELS=1`, `VIDEO_LINK_TIKTOK=1`), rồi chạy `yarn dev --build`. Worker ưu tiên URL MP4 trong danh mục đã cấu hình. Với video ngoài danh mục, yt-dlp tải trực tiếp qua proxy giới hạn hostname và địa chỉ IP công khai. Facebook hỗ trợ MP4 có sẵn hình và tiếng hoặc hai luồng MP4/M4A qua HTTPS. Nếu CDN TikTok trả 403 khi tải định dạng đã chọn, worker thử một định dạng HTTPS khác mà TikTok công bố. Worker kiểm tra cả hình lẫn tiếng và chuẩn hóa sang H.264/AAC trước khi trả kết quả.
+
+Chạy kiểm thử qua API local với hai mẫu dưới đây. Script xác nhận chữ ký MP4, kiểm tra codec và giải mã toàn bộ hình và tiếng bằng FFmpeg trong container.
+
+```sh
+python3 tests/social_download_local.py \
+  'https://www.facebook.com/reel/2405044800267387' \
+  'https://www.tiktok.com/@scout2015/video/6718335390845095173'
+```

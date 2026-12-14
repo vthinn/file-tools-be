@@ -28,11 +28,15 @@ export function acceptedVideoLink(value: unknown): URL {
   return directVideoUrl(value, directVideoHosts());
 }
 
-export function resolveVideoSource(value: string, hosts: ReadonlySet<string>): URL {
+export async function resolveVideoSource(value: string, hosts: Set<string>): Promise<URL | { url: URL; provider: 'facebook' | 'tiktok' }> {
   const url = acceptedVideoLink(value);
-  switch (registeredVideoProvider(url.href)) {
-    case 'facebook': return resolveFacebookAsset(url.href, hosts);
-    case 'tiktok': return resolveTikTokAsset(url.href, hosts);
-    default: return directVideoUrl(url.href, hosts);
+  const provider = registeredVideoProvider(url.href);
+  if (!provider) return directVideoUrl(url.href, hosts);
+  try {
+    return provider === 'facebook' ? resolveFacebookAsset(url.href, hosts) : resolveTikTokAsset(url.href, hosts);
+  } catch (error) {
+    if (!(error instanceof VideoLinkError) || error.code !== 'ACCESS_REQUIRED' ||
+        process.env.VIDEO_LINK_AUTO_EXTRACT !== '1') throw error;
   }
+  return { url, provider };
 }

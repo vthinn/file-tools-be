@@ -1,0 +1,163 @@
+import { spawn } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
+import { createServer } from 'node:http';
+import { connect, type AddressInfo, type Socket } from 'node:net';
+import { readdir, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { facebookVideoLink, isFacebookVideoHost, isTikTokVideoHost, tiktokVideoLink } from './contract';
+import { selectPublicAddress, VideoLinkError } from './video-link-url';
+import type { YoutubeProgressStatus } from './contract';
+import { YoutubeProgress } from './youtube-progress';
+import { YOUTUBE_ATTEMPT_BYTES, YOUTUBE_MAX_BYTES } from './youtube-limits';
+
+type Provider = 'facebook' | 'tiktok';
+const sources = {
+  facebook: { parse: facebookVideoLink, formats: 'b[ext=mp4][protocol=https]/bv[ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]' },
+  tiktok: { parse: tiktokVideoLink, formats: 'b[ext=mp4][protocol=https]' },
+} satisfies Record<Provider, { parse: typeof facebookVideoLink | typeof tiktokVideoLink; formats: string }>;
+
+function mediaHost(host: string, provider: Provider) {
+  if (provider === 'tiktok' && /^v[0-9]+(?:-[a-z0-9]+)*\.tiktok\.com$/.test(host)) return true;
+  return (provider === 'facebook' ? ['fbcdn.net'] : ['tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.com'])
+    .some(domain => host === domain || host.endsWith('.' + domain));
+}
+
+function extractionHost(host: string, provider: Provider) {
+  return provider === 'facebook'
+    ? isFacebookVideoHost(host) || mediaHost(host, provider)
+    : isTikTokVideoHost(host) || host === 'api.tiktokv.com' || mediaHost(host, provider);
+}
+
+export async function downloadSocialVideo(url: URL, provider: Provider, directory: string, signal: AbortSignal,
+  report: (progress: YoutubeProgressStatus) => void) {
+  signal.throwIfAborted();
+  const source = sources[provider];
+  const requested = source.parse(url.href);
+  if (!requested) throw new VideoLinkError('SOURCE_BLOCKED');
+  const filter = ['!is_live', '!was_live', '!has_drm'];
+  if (requested.kind === 'video' || requested.kind === 'reel') filter.push('id = ' + requested.key.split(':')[1]);
+  let received = 0;
+  const limit = new AbortController();
+  signal = AbortSignal.any([signal, limit.signal]);
+  const sockets = new Set<Socket>();
+  const proxy = createServer((_request, response) => response.writeHead(403).end());
+  proxy.on('connection', socket => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+    socket.on('error', () => socket.destroy());
+  });
+  proxy.on('connect', (request, client, head) => {
+    const authority = /^([a-z0-9.-]+):443$/i.exec(request.url ?? '');
+    const hostname = authority?.[1].toLowerCase();
+    if (!hostname || !extractionHost(hostname, provider)) return void client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    void lookup(hostname, { all: true }).then(records => {
+      if (client.destroyed || signal.aborted) return;
+      const selected = selectPublicAddress(records);
+      const upstream = connect({ host: selected.address, port: 443, family: selected.family });
+      upstream.on('data', chunk => {
+        received += chunk.length;
+        if (received > YOUTUBE_ATTEMPT_BYTES) limit.abort(new VideoLinkError('DOWNLOAD_LIMIT'));
+      });
+      client.once('close', () => upstream.destroy());
+      upstream.once('close', () => client.destroy());
+      upstream.on('error', () => client.destroy());
+      upstream.setTimeout(12_000, () => upstream.destroy());
+      upstream.once('connect', () => {
+        client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        if (head.length) upstream.write(head);
+        upstream.pipe(client);
+        client.pipe(upstream);
+      });
+    }).catch(() => client.destroy());
+  });
+  await new Promise<void>((resolve, reject) => {
+    proxy.once('error', reject);
+    proxy.listen(0, '127.0.0.1', resolve);
+  });
+  try {
+    const { port } = proxy.address() as AddressInfo;
+    let rejectedFormat: string | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const excluded = rejectedFormat ? '[format_id!=' + rejectedFormat + ']' : '';
+      const formats = source.formats.replaceAll('[protocol=https]', '[protocol=https]' + excluded);
+      const result = await runDownload(url, provider, directory, signal, port, filter.join(' & '), formats, report);
+      if (result.ok) {
+        const path = join(directory, 'social.mp4');
+        const file = await stat(path).catch(() => undefined);
+        if (!file?.isFile() || !file.size) throw new VideoLinkError('OUTPUT_INVALID');
+        if (file.size > YOUTUBE_MAX_BYTES) throw new VideoLinkError('DOWNLOAD_LIMIT');
+        return { path, bytes: file.size };
+      }
+      if (attempt === 1 || provider !== 'tiktok' || !result.forbidden || !result.formatId) break;
+      // Re-extract a different advertised format without changing platform access settings.
+      rejectedFormat = result.formatId;
+      for (const name of await readdir(directory)) {
+        if (name.startsWith('social.')) await rm(join(directory, name), { force: true });
+      }
+    }
+    throw new VideoLinkError('SOURCE_UNAVAILABLE');
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    proxy.close();
+  }
+}
+
+async function runDownload(url: URL, provider: Provider, directory: string, signal: AbortSignal,
+  port: number, filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
+  signal.throwIfAborted();
+  const child = spawn('/opt/yt/bin/yt-dlp', [
+    '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-js-runtimes',
+    '--no-playlist', '--no-flat-playlist', '--abort-on-error', '--fixup', 'never',
+    '--socket-timeout', '12', '--retries', '0', '--proxy', 'http://127.0.0.1:' + port,
+    '--use-extractors', provider + '.*', '--match-filter', filter,
+    '--downloader', 'native', '--max-filesize', String(YOUTUBE_MAX_BYTES),
+    '--newline', '--progress', '--no-simulate', '--restrict-filenames',
+    '--print', 'before_dl:streams:{"requested_formats":%(requested_formats.:.{format_id,filesize,filesize_approx})j,"format_id":%(format_id)j,"filesize":%(filesize|null)s,"filesize_approx":%(filesize_approx|null)s}',
+    '--progress-template', 'download:bytes:%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.status)s',
+    '--progress-template', 'postprocess:stage:%(progress.postprocessor)s|%(progress.status)s',
+    '--merge-output-format', 'mp4', '--postprocessor-args', 'Merger+ffmpeg_i:-protocol_whitelist file -f mov',
+    '-f', formats, '-o', 'social.%(ext)s', '--', url.href,
+  ], { cwd: directory, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { NODE_ENV: 'production', PATH: '/usr/bin:/bin', NO_PROXY: '' } });
+  const progress = new YoutubeProgress();
+  let formatId: string | undefined;
+  let forbidden = false;
+  let tooLarge = false;
+  const stop = () => {
+    if (!child.pid) return;
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Process group already exited. */ }
+  };
+  const stdout = createInterface({ input: child.stdout });
+  const stderr = createInterface({ input: child.stderr });
+  stdout.on('line', line => {
+    if (line.startsWith('streams:')) {
+      try {
+        const id = JSON.parse(line.slice(8)).format_id;
+        if (typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id)) formatId = id;
+      } catch { /* Ignore malformed progress output. */ }
+    }
+    const value = progress.read(line);
+    if (progress.knownBytes > YOUTUBE_MAX_BYTES || (value?.downloadedBytes ?? 0) > YOUTUBE_MAX_BYTES) {
+      tooLarge = true;
+      stop();
+    } else if (value) report(value);
+  });
+  stderr.on('line', line => {
+    if (/HTTP Error 403\b/.test(line)) forbidden = true;
+  });
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    const ok = await new Promise<boolean>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', code => resolve(code === 0));
+    });
+    signal.throwIfAborted();
+    if (tooLarge) throw new VideoLinkError('DOWNLOAD_LIMIT');
+    return { ok, formatId, forbidden };
+  } finally {
+    signal.removeEventListener('abort', stop);
+    stdout.close();
+    stderr.close();
+  }
+}

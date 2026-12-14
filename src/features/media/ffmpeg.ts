@@ -354,7 +354,7 @@ export async function prepareYoutubeMp4(
   const audio = info.streams.find(stream => stream.codec_type === 'audio');
   const duration = Number(info.format.duration);
   if (!video || (!audio && !options?.allowSilent) || !Number.isFinite(duration) || duration <= 0 ||
-      (options?.allowSilent && (!video.width || !video.height || video.width * video.height > 3840 * 2160))) {
+      (options && (!video.width || !video.height || video.width * video.height > 3840 * 2160))) {
     throw new MediaInputError(mediaErrors.output);
   }
   if (Date.now() >= expiresAt) throw new YoutubeLimitError();
@@ -362,7 +362,7 @@ export async function prepareYoutubeMp4(
   const copyVideo = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p';
   const copyAudio = !audio || audio.codec_name === 'aac';
   if (copyVideo && copyAudio) {
-    if (options?.allowSilent) {
+    if (options?.allowSilent || options?.verifyDecode) {
       await runEncode([
         '-hide_banner', '-nostdin', '-loglevel', 'error', '-xerror', '-progress', 'pipe:1',
         '-protocol_whitelist', 'file', '-threads', '2', '-f', 'mov', '-i', source,
