@@ -146,3 +146,13 @@ python3 tests/social_download_local.py \
   'https://x.com/historyinmemes/status/1790637656616943991' \
   'https://twitter.com/oshtru/status/1577855540407197696'
 ```
+
+### Video công khai trên Vimeo
+
+Đặt `VIDEO_LINK_VIMEO=1` và `VIDEO_LINK_AUTO_EXTRACT=1` trong `.env` backend rồi chạy `yarn dev --build`. Công cụ Tải video từ liên kết nhận URL của một video trên `vimeo.com` hoặc `player.vimeo.com`. Worker dùng trình phát công khai của Vimeo, tải MP4 qua HTTPS hoặc ghép hai luồng HLS qua yt-dlp và FFmpeg. Video yêu cầu mật khẩu, link unlisted có mã truy cập, nội dung DRM, livestream và album nằm ngoài phạm vi.
+
+Chạy lệnh dưới đây để thử mẫu Vimeo qua API local và kiểm tra toàn bộ hình và tiếng của kết quả.
+
+```sh
+python3 tests/social_download_local.py 'https://vimeo.com/22439234'
+```

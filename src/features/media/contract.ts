@@ -196,4 +196,19 @@ export function twitterVideoLink(value: string): { kind: 'video'; key: string } 
   return post ? { kind: 'video', key: 'video:' + post[1] } : null;
 }
 
-export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter';
+export function isVimeoVideoHost(hostname: string) {
+  return hostname === 'vimeo.com' || hostname === 'www.vimeo.com' || hostname === 'player.vimeo.com';
+}
+
+export function vimeoVideoLink(value: string): { kind: 'video'; key: string } | null {
+  if (value.length > 4096 || /[\s\\\x00-\x1f\x7f]/u.test(value) || !/^https:\/\//i.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (!isVimeoVideoHost(url.hostname) || url.port || url.username || url.password || url.hash) return null;
+  if ([...url.searchParams.keys()].some(key => /^(?:h|password|token|hash|unlisted_hash)$/i.test(key))) return null;
+  const pattern = url.hostname === 'player.vimeo.com' ? /^\/video\/([0-9]{1,20})\/?$/ : /^\/([0-9]{1,20})\/?$/;
+  const video = pattern.exec(url.pathname);
+  return video ? { kind: 'video', key: 'video:' + video[1] } : null;
+}
+
+export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter' | 'vimeo';

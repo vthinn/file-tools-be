@@ -1,4 +1,4 @@
-import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, tiktokVideoLink, twitterVideoLink, type SocialVideoProvider } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, isVimeoVideoHost, tiktokVideoLink, twitterVideoLink, vimeoVideoLink, type SocialVideoProvider } from './contract';
 import { facebookLinkEnabled, resolveFacebookAsset } from './facebook-link';
 import { resolveTikTokAsset, tiktokDownloadsEnabled } from './tiktok-link';
 import { directVideoHosts, directVideoUrl, VideoLinkError } from './video-link-url';
@@ -11,11 +11,16 @@ export function twitterDownloadsEnabled() {
   return process.env.VIDEO_LINK_TWITTER === '1' && process.env.VIDEO_LINK_AUTO_EXTRACT === '1';
 }
 
+export function vimeoDownloadsEnabled() {
+  return process.env.VIDEO_LINK_VIMEO === '1' && process.env.VIDEO_LINK_AUTO_EXTRACT === '1';
+}
+
 export function registeredVideoProvider(value: string): SocialVideoProvider | undefined {
   if (facebookVideoLink(value)) return 'facebook';
   if (tiktokVideoLink(value)) return 'tiktok';
   if (instagramVideoLink(value)) return 'instagram';
   if (twitterVideoLink(value)) return 'twitter';
+  if (vimeoVideoLink(value)) return 'vimeo';
   return undefined;
 }
 
@@ -53,6 +58,12 @@ export function acceptedVideoLink(value: unknown): URL {
     url.search = '';
     return url;
   }
+  if (hostname && isVimeoVideoHost(hostname)) {
+    directVideoUrl(value, new Set([hostname]));
+    const link = typeof value === 'string' ? vimeoVideoLink(value) : null;
+    if (!link || !vimeoDownloadsEnabled()) throw new VideoLinkError('SOURCE_BLOCKED');
+    return new URL('https://player.vimeo.com/video/' + link.key.split(':')[1]);
+  }
   return directVideoUrl(value, directVideoHosts());
 }
 
@@ -60,7 +71,7 @@ export async function resolveVideoSource(value: string, hosts: Set<string>): Pro
   const url = acceptedVideoLink(value);
   const provider = registeredVideoProvider(url.href);
   if (!provider) return directVideoUrl(url.href, hosts);
-  if (provider === 'instagram' || provider === 'twitter') return { url, provider };
+  if (provider === 'instagram' || provider === 'twitter' || provider === 'vimeo') return { url, provider };
   try {
     return provider === 'facebook' ? resolveFacebookAsset(url.href, hosts) : resolveTikTokAsset(url.href, hosts);
   } catch (error) {

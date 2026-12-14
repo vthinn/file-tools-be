@@ -5,7 +5,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, tiktokVideoLink, twitterVideoLink, type SocialVideoProvider } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, isVimeoVideoHost, tiktokVideoLink, twitterVideoLink, vimeoVideoLink, type SocialVideoProvider } from './contract';
 import { selectPublicAddress, VideoLinkError } from './video-link-url';
 import type { YoutubeProgressStatus } from './contract';
 import { YoutubeProgress } from './youtube-progress';
@@ -13,15 +13,18 @@ import { YOUTUBE_ATTEMPT_BYTES, YOUTUBE_MAX_BYTES } from './youtube-limits';
 
 const httpsMp4 = 'b[ext=mp4][protocol=https]';
 const httpsSplit = 'bv[ext=mp4][protocol=https]+ba[ext=m4a][protocol=https]';
+const hlsSplit = 'bv[ext=mp4][protocol^=m3u8]+ba[ext=mp4][protocol^=m3u8]';
 const sources = {
   facebook: { parse: facebookVideoLink, formats: httpsMp4 + '/' + httpsSplit },
   tiktok: { parse: tiktokVideoLink, formats: httpsMp4 },
   instagram: { parse: instagramVideoLink, formats: httpsSplit + '/' + httpsMp4 },
   twitter: { parse: twitterVideoLink, formats: httpsMp4 },
+  vimeo: { parse: vimeoVideoLink, formats: httpsMp4 + '/' + httpsSplit + '/' + hlsSplit },
 } satisfies Record<SocialVideoProvider, { parse: typeof facebookVideoLink | typeof tiktokVideoLink; formats: string }>;
 
 function mediaHost(host: string, provider: SocialVideoProvider) {
   if (provider === 'twitter') return host === 'video.twimg.com';
+  if (provider === 'vimeo') return host.endsWith('.vimeocdn.com') || host === 'vod-progressive.akamaized.net';
   if (provider === 'instagram') {
     return host === 'cdninstagram.com' || host.endsWith('.cdninstagram.com') ||
       /^instagram\.[a-z0-9.-]+\.fbcdn\.net$/.test(host);
@@ -33,6 +36,7 @@ function mediaHost(host: string, provider: SocialVideoProvider) {
 
 function extractionHost(host: string, provider: SocialVideoProvider) {
   if (mediaHost(host, provider)) return true;
+  if (provider === 'vimeo') return isVimeoVideoHost(host);
   if (provider === 'twitter') return isTwitterVideoHost(host) || host === 'api.x.com' || host === 'cdn.syndication.twimg.com';
   if (provider === 'instagram') return isInstagramVideoHost(host) || host === 'i.instagram.com';
   if (provider === 'facebook') return isFacebookVideoHost(host);
@@ -126,12 +130,15 @@ export async function downloadSocialVideo(url: URL, provider: SocialVideoProvide
 async function runDownload(url: URL, provider: SocialVideoProvider, directory: string, signal: AbortSignal,
   port: number, filter: string, formats: string, report: (progress: YoutubeProgressStatus) => void) {
   signal.throwIfAborted();
-  const extractor = provider === 'instagram' ? 'Instagram$' : provider === 'twitter' ? 'Twitter$' : provider + '.*';
+  const extractor = /^(instagram|twitter|vimeo)$/.test(provider) ? provider + '$' : provider + '.*';
   const child = spawn('/opt/yt/bin/yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-js-runtimes',
     '--no-playlist', '--no-flat-playlist', '--abort-on-error', '--fixup', 'never',
     '--socket-timeout', provider === 'instagram' ? '6' : '12', '--retries', '0',
-    ...(provider === 'instagram' ? ['--check-formats'] : []),
+    ...(provider === 'instagram' || provider === 'vimeo' ? ['--check-formats'] : []),
+    // Keep HLS requests in yt-dlp's proxy. Block an FFmpeg network fallback.
+    ...(provider === 'vimeo' ? ['--downloader', 'm3u8:native',
+      '--downloader-args', 'ffmpeg_i:-protocol_whitelist file', '--abort-on-unavailable-fragments'] : []),
     '--proxy', 'http://127.0.0.1:' + port,
     '--use-extractors', extractor, '--match-filter', filter,
     ...(provider === 'twitter' ? ['--playlist-items', '1'] : []),
