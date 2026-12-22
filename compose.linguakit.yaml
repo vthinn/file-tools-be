@@ -1,0 +1,7 @@
+services:
+  subtitle-worker:
+    depends_on: !override
+      redis: {condition: service_healthy}
+    networks: [jobs, translation-host]
+networks:
+  translation-host: {}

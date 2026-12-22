@@ -2,3 +2,63 @@ services:
   api:
     ports:
       - "127.0.0.1:${FILE_TOOLS_API_PORT:-3179}:3000"
+    environment:
+      SUBTITLE_TRANSLATION_MODE: ${SUBTITLE_TRANSLATION_MODE:-legacy}
+      VIDEO_SUBTITLES_ENABLED: ${VIDEO_SUBTITLES_ENABLED:-0}
+  subtitle-worker:
+    profiles: [subtitles]
+    build:
+      context: .
+      target: subtitle-worker
+    environment:
+      REDIS_URL: redis://redis:6379
+      MEDIA_JOB_DIR: /data/media
+      JOB_TTL_SECONDS: ${JOB_TTL_SECONDS:-3600}
+      JOB_SWEEP_SECONDS: ${JOB_SWEEP_SECONDS:-60}
+      SUBTITLE_PYTHON: /opt/subtitles/bin/python
+      SUBTITLE_STT_MODEL: /models/faster-whisper-small
+      SUBTITLE_RENDER_RESERVE_MS: ${SUBTITLE_RENDER_RESERVE_MS:-0}
+      SUBTITLE_TRANSLATION_URL: ${SUBTITLE_TRANSLATION_URL:-http://linguakit:8080}
+      SUBTITLE_TRANSLATION_KEY: ${SUBTITLE_TRANSLATION_KEY:-}
+    volumes:
+      - media-data:/data/media
+      - ${SUBTITLE_MODELS_DIR:-/tmp/mediakit-models}:/models:ro
+    networks: [jobs]
+    depends_on:
+      redis: {condition: service_healthy}
+      linguakit: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "sh", "-c", "test -s /models/faster-whisper-small/model.bin && test -s /models/faster-whisper-small/tokenizer.json && ffmpeg -hide_banner -filters 2>/dev/null | grep -q ' ass '"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2304m
+    cpus: 4
+  linguakit:
+    profiles: [subtitles]
+    build: ./services/linguakit
+    environment:
+      LINGUAKIT_API_KEY: ${SUBTITLE_TRANSLATION_KEY:-}
+      LLAMA_BASE_URL: http://subtitle-llama:8080
+      LINGUAKIT_MODEL: Qwen3-4B-Q4_K_M
+      LINGUAKIT_MODEL_REVISION: bc640142c66e1fdd12af0bd68f40445458f3869b
+    networks: [jobs]
+    depends_on:
+      subtitle-llama: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  subtitle-llama:
+    profiles: [subtitles]
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b5197d09c3a2c93bd2b8348b4e9c1080975213ed101f3af1b96276f27ab9a30b
+    command: ["--model", "/models/Qwen3-4B-Q4_K_M.gguf", "--alias", "Qwen3-4B-Q4_K_M", "--host", "0.0.0.0", "--ctx-size", "8192", "--parallel", "1", "--threads", "4"]
+    volumes:
+      - ${SUBTITLE_MODELS_DIR:-/tmp/mediakit-models}:/models:ro
+    networks: [jobs]
+    mem_limit: 4608m
+    cpus: 4

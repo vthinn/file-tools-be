@@ -1,0 +1,122 @@
+[
+  {
+    "id": "cue1",
+    "en": "See you tomorrow.",
+    "vi": "Hẹn gặp bạn ngày mai.",
+    "ja": "また明日。"
+  },
+  {
+    "id": "cue2",
+    "en": "I didn't sign that document.",
+    "vi": "Tôi chưa ký tài liệu đó.",
+    "ja": "その書類には署名していません。"
+  },
+  {
+    "id": "cue3",
+    "en": "The train leaves at 7:30.",
+    "vi": "Tàu khởi hành lúc 7:30.",
+    "ja": "電車は7:30に出発します。"
+  },
+  {
+    "id": "cue4",
+    "en": "Please wait outside for 10 minutes.",
+    "vi": "Vui lòng đợi bên ngoài 10 phút.",
+    "ja": "外で10分待ってください。"
+  },
+  {
+    "id": "cue5",
+    "en": "Ask Linh to bring the red bag.",
+    "vi": "Nhờ Linh mang túi màu đỏ đến.",
+    "ja": "リンさんに赤いかばんを持ってくるよう頼んでください。"
+  },
+  {
+    "id": "cue6",
+    "en": "Are you sure this is our room?",
+    "vi": "Bạn chắc đây là phòng của chúng ta chứ?",
+    "ja": "本当にここが私たちの部屋ですか。"
+  },
+  {
+    "id": "cue7",
+    "en": "I thought you had already left.",
+    "vi": "Tôi tưởng bạn đã đi rồi.",
+    "ja": "もう帰ったと思っていました。"
+  },
+  {
+    "id": "cue8",
+    "en": "That window doesn't open.",
+    "vi": "Cửa sổ đó không mở được.",
+    "ja": "あの窓は開きません。"
+  },
+  {
+    "id": "cue9",
+    "en": "If it rains, let's take the bus.",
+    "vi": "Nếu trời mưa thì mình đi xe buýt nhé.",
+    "ja": "雨が降ったらバスで行きましょう。"
+  },
+  {
+    "id": "cue10",
+    "en": "Could you turn the music down?",
+    "vi": "Bạn vặn nhỏ nhạc giúp mình được không?",
+    "ja": "音楽の音量を下げてもらえますか。"
+  },
+  {
+    "id": "cue11",
+    "en": "My older sister is picking me up.",
+    "vi": "Chị tôi sẽ đến đón tôi.",
+    "ja": "姉が迎えに来てくれます。"
+  },
+  {
+    "id": "cue12",
+    "en": "It's not your fault.",
+    "vi": "Đó không phải lỗi của bạn.",
+    "ja": "あなたのせいではありません。"
+  },
+  {
+    "id": "cue13",
+    "en": "I only need two copies.",
+    "vi": "Tôi chỉ cần hai bản.",
+    "ja": "2部だけ必要です。"
+  },
+  {
+    "id": "cue14",
+    "en": "Watch out! The floor is wet.",
+    "vi": "Cẩn thận! Sàn ướt đấy.",
+    "ja": "気をつけて！ 床がぬれています。"
+  },
+  {
+    "id": "cue15",
+    "en": "Which way is the hospital?",
+    "vi": "Đi đường nào đến bệnh viện?",
+    "ja": "病院はどちらですか。"
+  },
+  {
+    "id": "cue16",
+    "en": "She said she'd call after lunch.",
+    "vi": "Cô ấy nói sẽ gọi sau bữa trưa.",
+    "ja": "彼女は昼食のあとに電話すると言っていました。"
+  },
+  {
+    "id": "cue17",
+    "en": "We can discuss it when you get back.",
+    "vi": "Khi bạn quay về, mình bàn tiếp nhé.",
+    "ja": "戻ったらその件について話しましょう。"
+  },
+  {
+    "id": "cue18",
+    "en": "No thanks, I've already eaten.",
+    "vi": "Cảm ơn, tôi ăn rồi.",
+    "ja": "ありがとうございます。もう食べました。"
+  },
+  {
+    "id": "cue19",
+    "en": "Don't forget to lock the door.",
+    "vi": "Đừng quên khóa cửa.",
+    "ja": "ドアに鍵をかけるのを忘れないでください。"
+  },
+  {
+    "id": "cue20",
+    "en": "Can you put this on my desk?",
+    "vi": "Bạn đặt cái này lên bàn tôi được không?",
+    "ja": "これを私の机に置いてもらえますか。"
+  }
+]

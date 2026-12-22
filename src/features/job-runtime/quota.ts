@@ -22,13 +22,18 @@ const reserve = `
 local now = tonumber(ARGV[1])
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
 redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
-if redis.call('ZSCORE', KEYS[1], ARGV[2]) or redis.call('ZSCORE', KEYS[2], ARGV[2]) then return -1 end
+if redis.call('ZSCORE', KEYS[1], ARGV[2]) then
+  if ARGV[7] == 'published' then return 0 end
+  return -1
+end
+local existingHourly = redis.call('ZSCORE', KEYS[2], ARGV[2])
+if existingHourly and ARGV[7] == '' then return -1 end
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3]) then return -2 end
-if redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[4]) then
+if not existingHourly and redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[4]) then
   return tonumber(redis.call('ZRANGE', KEYS[2], 0, 0, 'WITHSCORES')[2]) - now
 end
 redis.call('ZADD', KEYS[1], now + tonumber(ARGV[5]), ARGV[2])
-redis.call('ZADD', KEYS[2], now + tonumber(ARGV[6]), ARGV[2])
+if not existingHourly then redis.call('ZADD', KEYS[2], now + tonumber(ARGV[6]), ARGV[2]) end
 redis.call('PEXPIRE', KEYS[1], ARGV[5])
 redis.call('PEXPIRE', KEYS[2], ARGV[6])
 return 0
@@ -73,10 +78,10 @@ async function reconcileMember(session: string, member: string, deadline: number
   }
 }
 
-export async function reserveUpload(session: string, member: string) {
+export async function reserveUpload(session: string, member: string, recovery?: 'retry' | 'published') {
   await reconcile(session);
   return Number(await jobRedis().eval(reserve, 2, activeKey(session), hourlyKey(session),
-    Date.now(), member, SESSION_ACTIVE_LIMIT, SESSION_HOURLY_LIMIT, JOB_TTL + UPLOAD_TIMEOUT_MS, HOUR));
+    Date.now(), member, SESSION_ACTIVE_LIMIT, SESSION_HOURLY_LIMIT, JOB_TTL + UPLOAD_TIMEOUT_MS, HOUR, recovery ?? ''));
 }
 
 export function quotaResponse(result: number) {
