@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { Readable, Transform } from 'node:stream';
+import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { json, unavailable } from '../../job-runtime/http';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../../job-runtime/quota';
@@ -64,8 +64,14 @@ export async function createSubtitleJob(request: Request) {
     }
     const expiry = existing?.data.expiresAt ?? prior?.expiresAt;
     if (expiry !== undefined && expiry <= Date.now()) return json({ error: 'Job đã hết hạn.' }, 410);
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    stage = await mkdtemp(join(dir, 'upload-'));
+    if (!existing && !prior) {
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      stage = await mkdtemp(join(dir, 'upload-'));
+    }
+    // Retries still verify the streamed body, but the published input already exists.
+    const destination = stage
+      ? createWriteStream(join(stage, 'source.' + format), { flags: 'wx', mode: 0o600 })
+      : new Writable({ write(_chunk, _encoding, callback) { callback(); } });
     const hash = createHash('sha256');
     const header = Buffer.alloc(12);
     let bytes = 0;
@@ -77,7 +83,7 @@ export async function createSubtitleJob(request: Request) {
       callback(null, chunk);
     } });
     await pipeline(Readable.fromWeb(request.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>),
-      limiter, createWriteStream(join(stage, 'source.' + format), { flags: 'wx', mode: 0o600 }), { signal });
+      limiter, destination, { signal });
     if (bytes < 12 || (format === 'mp4' ? header.toString('ascii', 4, 8) !== 'ftyp' : header.readUInt32BE(0) !== 0x1a45dfa3)) {
       return json({ error: 'Tệp video không hợp lệ.' }, 422);
     }
@@ -87,7 +93,7 @@ export async function createSubtitleJob(request: Request) {
     const options: SubtitleOptions = { tool: 'subtitles', format, targetLanguage, musicVideo, sourceLanguage, translationMode, fingerprint: hash.digest('hex') };
     if (existing) return existing.data.options.tool === 'subtitles' && existing.data.options.fingerprint === options.fingerprint
       ? json({ expiresAt: existing.data.expiresAt }, 202) : conflict();
-    if (!prior) {
+    if (stage) {
       const marker = join(stage, basename(SUBTITLE_UPLOAD_MARKER));
       await writeFile(marker, '', { mode: 0o600 });
       const manifest = { ...options, ownerSession: session, expiresAt: Math.floor((await stat(marker)).mtimeMs) + JOB_TTL };

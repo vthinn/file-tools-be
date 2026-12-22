@@ -9,6 +9,10 @@ import type { Choices, DowngradeMode, QualityRequest } from './state';
 type Item = { id: string; text: string };
 const digest = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+function numericTokens(text: string) {
+  return (text.replaceAll('−', '-').match(/[+-]?\p{Nd}+(?:[.,]\p{Nd}+)*/gu) ?? []).sort();
+}
+
 function itemsFrom(data: unknown, expected: Item[]) {
   if (!Array.isArray(data) || data.length !== expected.length) return null;
   const keys = new Set(expected.map(item => item.id));
@@ -21,8 +25,10 @@ function itemsFrom(data: unknown, expected: Item[]) {
   }
   for (const item of expected) {
     const translated = output.get(item.id)!;
-    const numbers = item.text.match(/\d+(?:[.,]\d+)*/g) ?? [];
-    if (numbers.some(number => !translated.includes(number))) return null;
+    const sourceNumbers = numericTokens(item.text);
+    const translatedNumbers = numericTokens(translated);
+    if (sourceNumbers.length !== translatedNumbers.length ||
+        sourceNumbers.some((number, index) => number !== translatedNumbers[index])) return null;
   }
   return output;
 }

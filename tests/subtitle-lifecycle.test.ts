@@ -153,3 +153,55 @@ test('expires a paused job, clears its quota and removes its upload', {
   }
   assert.equal(present, false);
 });
+
+test('subtitle retries verify the body without staging another copy', { skip: !fixture, timeout: 20_000 }, async () => {
+  const { readdir } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { MEDIA_DIR } = await import('../src/features/media/jobs');
+  const { jobId } = await import('../src/features/job-runtime/queue');
+  const bytes = new Uint8Array(await readFile(fixture!));
+  const cookie = (await newSession(request('/api/session', { method: 'POST' }))).headers.get('set-cookie')!.split(';')[0];
+  const headers = {
+    cookie, 'X-Job-Token': randomBytes(32).toString('hex'),
+    'Content-Type': 'application/octet-stream', 'X-File-Name': 'sample.mkv',
+  };
+  const path = '/api/video?tool=subtitles&target_language=vi';
+  const directory = join(MEDIA_DIR, jobId(request(path, { headers }))!);
+  const queue = subtitleQueue();
+  await queue.pause();
+  try {
+    const first = await POST(request(path, { method: 'POST', headers, body: bytes }));
+    assert.equal(first.status, 202);
+    const { expiresAt } = await first.json();
+    const replay = (payload: Uint8Array) => {
+      const body = new ReadableStream({
+        async pull(controller) {
+          const entries = await readdir(directory);
+          assert.equal(entries.some(name => name.startsWith('upload-')), false);
+          controller.enqueue(payload);
+          controller.close();
+        },
+      }, { highWaterMark: 0 });
+      return POST(request(path, { method: 'POST', headers, body, duplex: 'half' } as RequestInit));
+    };
+    const replies = await Promise.all([replay(bytes), replay(bytes)]);
+    for (const reply of replies) {
+      assert.equal(reply.status, 202);
+      assert.equal((await reply.json()).expiresAt, expiresAt);
+    }
+    const changed = bytes.slice();
+    changed[changed.length - 1] ^= 1;
+    assert.equal((await replay(changed)).status, 409);
+
+    // Losing the queue entry after publish requires enqueueing the manifest again.
+    const id = jobId(request(path, { headers }))!;
+    await (await queue.getJob(id))!.remove();
+    const recovered = await replay(bytes);
+    assert.equal(recovered.status, 202);
+    assert.equal((await recovered.json()).expiresAt, expiresAt);
+    assert.ok(await queue.getJob(id));
+    assert.equal((await DELETE(request('/api/video', { method: 'DELETE', headers }))).status, 202);
+  } finally {
+    await queue.resume();
+  }
+});
