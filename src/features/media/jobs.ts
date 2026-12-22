@@ -3,15 +3,20 @@ import type { Queue } from 'bullmq';
 import { createJobQueue } from '../job-runtime/queue';
 import type { SocialVideoProvider, VideoOptions } from './contract';
 
+export const SUBTITLE_QUEUE = 'video-subtitles';
+export const subtitlesEnabled = () => process.env.VIDEO_SUBTITLES_ENABLED === '1';
+export const SUBTITLE_UPLOAD_MARKER = 'input/subtitle-uploaded';
+export const subtitleSource = (format: 'mp4' | 'mkv') => 'input/source.' + format;
 export const MEDIA_QUEUE = 'video-mp4';
 export const VIDEO_DOWNLOAD_QUEUE = 'video-download';
 export const VIDEO_LINK_INPUT = 'input/link.txt';
 export const MEDIA_DIR = resolve(process.env.MEDIA_JOB_DIR ?? '.media-jobs');
 export const VIDEO_SOURCE = 'input/source.mp4';
 
-export type MediaOptions = VideoOptions | { tool: 'youtube'; videoId: string; format?: 'mp3' | 'mp4' } | { tool: 'download-link'; fingerprint: string; format?: 'mp3' | 'mp4'; source?: SocialVideoProvider };
+export type SubtitleOptions = { tool: 'subtitles'; format: 'mp4' | 'mkv'; targetLanguage: 'vi' | 'en'; musicVideo?: boolean; sourceLanguage?: 'vi' | 'en' | 'ja'; translationMode?: 'legacy' | 'async'; fingerprint: string };
+export type MediaOptions = SubtitleOptions | VideoOptions | { tool: 'youtube'; videoId: string; format?: 'mp3' | 'mp4' } | { tool: 'download-link'; fingerprint: string; format?: 'mp3' | 'mp4'; source?: SocialVideoProvider };
 export type MediaData = { session?: string; expiresAt: number; options: MediaOptions; clipCount?: number };
-export type MediaResult = { file: string; inputBytes: number; outputBytes: number; inputHadAudio?: boolean };
+export type MediaResult = { file: string; inputBytes: number; outputBytes: number; inputHadAudio?: boolean; reasonCode?: string; sourceKind?: string; sourceLanguage?: string; noticeCode?: string; translationWarnings?: string[]; translationQuality?: string };
 
 export function mediaQueue() {
   const state = globalThis as typeof globalThis & { mediaQueue?: Queue<MediaData, MediaResult> };
@@ -23,8 +28,13 @@ export function videoDownloadQueue() {
   return state.videoDownloadQueue ??= createJobQueue<MediaData, MediaResult>(VIDEO_DOWNLOAD_QUEUE);
 }
 
+export function subtitleQueue() {
+  const state = globalThis as typeof globalThis & { subtitleQueue?: Queue<MediaData, MediaResult> };
+  return state.subtitleQueue ??= createJobQueue<MediaData, MediaResult>(SUBTITLE_QUEUE);
+}
+
 export async function findMediaJob(id: string) {
-  return await mediaQueue().getJob(id) ?? await videoDownloadQueue().getJob(id);
+  return await mediaQueue().getJob(id) ?? await videoDownloadQueue().getJob(id) ?? await subtitleQueue().getJob(id);
 }
 
 export const videoConvertEnabled = () => process.env.VIDEO_CONVERT_ENABLED === '1';

@@ -98,3 +98,14 @@ USER node
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 CMD ["npm", "start", "--", "--hostname", "0.0.0.0"]
+
+FROM dependencies AS subtitle-worker
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3-venv fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-eng tesseract-ocr-vie tesseract-ocr-jpn \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0700 -o node -g node /data/media
+COPY src/features/media/subtitles/python/requirements.txt /tmp/subtitle-requirements.txt
+RUN python3 -m venv /opt/subtitles && /opt/subtitles/bin/pip install --no-cache-dir -r /tmp/subtitle-requirements.txt
+COPY tsconfig.json ./
+COPY src ./src
+USER node
+CMD ["node", "--import", "tsx", "src/features/media/subtitles/worker.ts"]

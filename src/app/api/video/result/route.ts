@@ -6,6 +6,8 @@ import { jobId } from '../../../../features/job-runtime/queue';
 import { audioOutputs } from '../../../../features/media/contract';
 import { MEDIA_DIR, findMediaJob } from '../../../../features/media/jobs';
 
+import { subtitleState } from '../../../../features/media/subtitles/state';
+
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
@@ -18,11 +20,11 @@ export async function GET(request: Request) {
     const output = job.returnvalue?.file;
     const { options } = job.data;
     const extension = options.tool === 'extract-audio' ? options.format : (options.tool === 'download-link' || options.tool === 'youtube') ? options.format ?? 'mp4' : 'mp4';
-    const cancelled = await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
+    const cancelled = (options.tool === 'subtitles' && (await subtitleState(id)).value.cancelled) || await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
     if (cancelled || !output || !/^attempt-[a-z0-9]+\/output\.(mp4|mp3|wav)$/i.test(output) || basename(output) !== `output.${extension}` || await job.getState() !== 'completed') {
       return json({ error: 'Video chưa sẵn sàng để tải.', errorCode: 'RESULT_UNAVAILABLE' }, 409);
     }
-    const names = { 'download-link': 'video.mp4', youtube: 'youtube-video.mp4', reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4', merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
+    const names = { subtitles: 'video-subtitles.mp4', 'download-link': 'video.mp4', youtube: 'youtube-video.mp4', reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4', merge: 'video-da-ghep.mp4', trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4' };
     const file = extension === 'mp3' && options.tool !== 'extract-audio' ? { filename: `${options.tool === 'download-link' ? options.source ?? 'video' : 'youtube'}-audio.mp3`, mime: 'audio/mpeg' } : options.tool === 'extract-audio'
       ? audioOutputs[options.format] : { filename: options.tool === 'download-link' && options.source ? `${options.source}-video.mp4` : names[options.tool], mime: 'video/mp4' };
     return await downloadFile(join(MEDIA_DIR, id, output), file.filename, file.mime);

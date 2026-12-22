@@ -1,0 +1,7 @@
+{
+  "name": "linguakit-service",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node start.mjs", "test": "node --test service.test.mjs" }
+}

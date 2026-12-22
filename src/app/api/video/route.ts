@@ -9,8 +9,14 @@ import { MEDIA_DIR, findMediaJob } from '../../../features/media/jobs';
 import { createMediaJob } from '../../../features/media/upload';
 import { YOUTUBE_LIMIT_ERROR } from '../../../features/media/youtube-limits';
 
+import { createSubtitleJob } from '../../../features/media/subtitles/upload';
+import { cancelSubtitle, getSubtitleStatus } from '../../../features/media/subtitles/http';
+
 export const runtime = 'nodejs';
-export const POST = createMediaJob;
+export function POST(request: Request) {
+  return new URL(request.url).searchParams.get('tool') === 'subtitles'
+    ? createSubtitleJob(request) : createMediaJob(request);
+}
 
 export async function GET(request: Request) {
   const id = jobId(request);
@@ -18,6 +24,7 @@ export async function GET(request: Request) {
   try {
     const job = await findMediaJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+    if (job.data.options.tool === 'subtitles') return json(await getSubtitleStatus(id, job));
     const current = jobState(job.data.expiresAt, await job.getState());
     const cancelled = current !== 'expired' &&
       await access(join(MEDIA_DIR, id, 'cancelled')).then(() => true, () => false);
@@ -77,6 +84,7 @@ export async function DELETE(request: Request) {
   try {
     const job = await findMediaJob(id);
     if (!job || !await ownsJob(request, job)) return json({ error: 'Không tìm thấy phiên xử lý.' }, 404);
+    if (job.data.options.tool === 'subtitles') return await cancelSubtitle(id, job);
     const state = jobState(job.data.expiresAt, await job.getState());
     if (state !== 'queued' && state !== 'running') return json({ error: 'Job đã kết thúc.', errorCode: 'JOB_FINISHED' }, 409);
     await writeFile(join(MEDIA_DIR, id, 'cancelled'), '', { mode: 0o600 });

@@ -6,8 +6,10 @@ import { tiktokDownloadsEnabled } from '../../../features/media/tiktok-link';
 import { facebookLinkEnabled } from '../../../features/media/facebook-link';
 import { json } from '../../../features/job-runtime/http';
 
+import { subtitlesEnabled } from '../../../features/media/jobs';
+
 export const dynamic = 'force-dynamic';
 
 export function GET() {
-  return json({ dailymotionVideo: dailymotionDownloadsEnabled(), vimeoVideo: vimeoDownloadsEnabled(), twitterVideo: twitterDownloadsEnabled(), instagramVideo: instagramDownloadsEnabled(), tiktokVideo: tiktokDownloadsEnabled(), facebookVideo: facebookLinkEnabled('video'), facebookReels: facebookLinkEnabled('reel'), facebookShare: facebookLinkEnabled('share'), videoAudioExtract: videoAudioExtractEnabled(), videoTargetCompression: videoTargetCompressionEnabled(), videoReframe: videoReframeEnabled(), videoEdits: videoEditsEnabled(), videoMerge: videoMergeEnabled(), videoConvert: videoConvertEnabled(), pdfStrongCompression: process.env.PDF_STRONG_COMPRESSION === '1', scanXlsx: scanXlsxEnabled(), editablePptx: editablePptxEnabled() });
+  return json({ videoSubtitles: subtitlesEnabled(), dailymotionVideo: dailymotionDownloadsEnabled(), vimeoVideo: vimeoDownloadsEnabled(), twitterVideo: twitterDownloadsEnabled(), instagramVideo: instagramDownloadsEnabled(), tiktokVideo: tiktokDownloadsEnabled(), facebookVideo: facebookLinkEnabled('video'), facebookReels: facebookLinkEnabled('reel'), facebookShare: facebookLinkEnabled('share'), videoAudioExtract: videoAudioExtractEnabled(), videoTargetCompression: videoTargetCompressionEnabled(), videoReframe: videoReframeEnabled(), videoEdits: videoEditsEnabled(), videoMerge: videoMergeEnabled(), videoConvert: videoConvertEnabled(), pdfStrongCompression: process.env.PDF_STRONG_COMPRESSION === '1', scanXlsx: scanXlsxEnabled(), editablePptx: editablePptxEnabled() });
 }

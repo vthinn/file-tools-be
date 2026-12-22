@@ -10,7 +10,7 @@ import { cleanExpiredJobs } from '../job-runtime/storage';
 import type { YoutubeProgressStatus } from './contract';
 import { MAX_MERGE_CLIPS, mediaErrors, MIN_TRIM_SECONDS } from './contract';
 import { checkOutput, encode, encodeTarget, extractAudio, inspectInput, MediaInputError, mergeVideos, wasCancelled } from './ffmpeg';
-import { MEDIA_DIR, MEDIA_QUEUE, VIDEO_DOWNLOAD_QUEUE, VIDEO_LINK_INPUT, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
+import { MEDIA_DIR, SUBTITLE_UPLOAD_MARKER, MEDIA_QUEUE, VIDEO_DOWNLOAD_QUEUE, VIDEO_LINK_INPUT, VIDEO_SOURCE, MERGE_MANIFEST, mergeClipName } from './jobs';
 import type { MediaData, MediaResult } from './jobs';
 
 const connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
@@ -20,6 +20,7 @@ const worker = new Worker<MediaData, MediaResult>(downloadsOnly ? VIDEO_DOWNLOAD
     throw new UnrecoverableError('Job expired or invalid');
   }
   const { options } = job.data;
+  if (options.tool === 'subtitles') throw new UnrecoverableError('Unexpected subtitle job');
   if (options.tool === 'compress' && options.preset === 'target' && job.attemptsStarted > 1) {
     throw new UnrecoverableError(mediaErrors.output);
   }
@@ -118,7 +119,7 @@ worker.on('ready', () => console.info('Media worker ready'));
 worker.on('error', () => console.error('Media worker queue error'));
 
 function reap() {
-  void cleanExpiredJobs(MEDIA_DIR, [MERGE_MANIFEST, VIDEO_SOURCE, 'input/options.json']).catch(() => console.error('Media cleanup failed'));
+  void cleanExpiredJobs(MEDIA_DIR, [SUBTITLE_UPLOAD_MARKER, MERGE_MANIFEST, VIDEO_SOURCE, 'input/source.mkv', 'input/options.json']).catch(() => console.error('Media cleanup failed'));
 }
 if (!downloadsOnly) reap();
 const timer = downloadsOnly ? undefined : setInterval(reap, JOB_SWEEP);

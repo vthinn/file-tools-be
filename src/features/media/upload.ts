@@ -78,6 +78,7 @@ function optionsFrom(request: Request, filename: string): MediaOptions | null {
 }
 
 function sameConversion(stored: MediaOptions, requested: MediaOptions) {
+  if (stored.tool === 'subtitles' || requested.tool === 'subtitles') return false;
   if (stored.tool === 'download-link' || requested.tool === 'download-link') {
     return stored.tool === 'download-link' && requested.tool === 'download-link' && stored.fingerprint === requested.fingerprint;
   }
