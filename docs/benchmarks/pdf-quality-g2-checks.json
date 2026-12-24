@@ -1,0 +1,15 @@
+{
+  "scope": "G2 local synthetic validation",
+  "python_pipeline_tests": 13,
+  "node_processing_tests": 3,
+  "g1_regression_tests": 26,
+  "frontend_browser_tests": 1,
+  "api_lifecycle": "passed",
+  "legacy_queued_job": "passed",
+  "source_sha256": {
+    "src/features/ocr/page_pipeline.py": "ae2651c0d0b548eecccc61d17d378eb97ad31625b2014eb076a5073551eb2a84",
+    "src/features/ocr/recognize.py": "b22be12e64e325f9b3d3aae6145743386d5e0780dd2fe624fd422ab15d07c806",
+    "src/features/ocr/worker.ts": "b86ac5e8d8decd859f3b62e08043f45eae4319aa56df4e41a644795cd32ebe54",
+    "src/features/ocr/processing.ts": "0d7a4cc2c34a1192ced5b911d6e52359a1ebd01548fd766cbd424fc11d52a0ea"
+  }
+}

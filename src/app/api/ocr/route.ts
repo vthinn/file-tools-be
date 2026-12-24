@@ -9,6 +9,7 @@ import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload
 import { MAX_OCR_BYTES } from '../../../features/ocr/contract';
 import type { OcrStatus } from '../../../features/ocr/contract';
 import { cancelKey, OCR_DIR, ocrCancelled, ocrQueue } from '../../../features/ocr/jobs';
+import { processingVersionForNewJob } from '../../../features/ocr/processing';
 
 export const runtime = 'nodejs';
 
@@ -52,7 +53,8 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    await queue.add(kind, { kind, language, expiresAt, session }, { jobId: id, attempts: 1 });
+    const processingVersion = processingVersionForNewJob(process.env.OCR_PAGE_ROUTING_ENABLED);
+    await queue.add(kind, { kind, language, expiresAt, session, ...(processingVersion ? { processingVersion } : {}) }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt quá 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
@@ -78,6 +80,9 @@ export async function GET(request: Request) {
     if (status.state === 'ready') {
       status.textPages = job.returnvalue.textPages;
       status.emptyPages = job.returnvalue.emptyPages;
+      status.ocrPages = job.returnvalue.ocrPages;
+      status.deferredPages = job.returnvalue.deferredPages;
+      status.reviewPages = job.returnvalue.reviewPages;
     }
     return json(status);
   } catch { return unavailable(); }

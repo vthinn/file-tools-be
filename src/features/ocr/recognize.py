@@ -4,6 +4,11 @@ import subprocess
 import sys
 import unicodedata
 
+if len(sys.argv) == 6 and sys.argv[5] == 'page-v1':
+    from page_pipeline import main
+    main(*sys.argv[1:5])
+    sys.exit(0)
+
 import pikepdf
 from PIL import Image, ImageOps
 

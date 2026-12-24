@@ -1,8 +1,8 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · v1.0 đã duyệt, G1 đã sửa dấu ảnh và đạt hồi quy tổng hợp** · 24/12/2026
+**Trạng thái · v1.0 đã duyệt, G2 đã tích hợp và kiểm chứng local, cờ mặc định tắt** · 24/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
-**Lần tiếp theo** · Đọc báo cáo G1 đã sửa dấu ảnh và các giới hạn trước khi nối analyzer vào OCR. G2 chưa triển khai. Hai repo dùng nhánh `feat/pdf-analysis-g1`. Người dùng đã cho phép commit phần G0/G1 sau kiểm chứng. Ghi kết quả từng mốc vào cuối tài liệu này.
+**Lần tiếp theo** · Đọc báo cáo G2 và phần hoãn trang hỗn hợp trước khi triển khai G3. Hai repo dùng nhánh `feat/pdf-analysis-g1`. Người dùng đã cho phép commit G2 sau kiểm chứng. Ghi kết quả từng mốc vào cuối tài liệu này.
 
 ## Kết quả cần đạt
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Công việc theo giai đoạn
 
-G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp, chưa bật trong chuyển đổi. G2–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
+G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job, cờ mặc định tắt, kiểm chứng local đạt. G3–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
 
 | Mốc | Phụ thuộc | Đầu mối | Bàn giao và điều kiện chuyển tiếp |
 |---|---|---|---|
@@ -220,6 +220,7 @@ TEST_BASE_URL="$QA_URL" node --test tests/locale-workspace.mjs
 | 24/12/2026 · Hợp đồng | Chạy kiểm tra đồng bộ chỉ đọc và so từng tệp | Bốn contract OCR, DOCX, XLSX, PPTX khớp. Kiểm tra toàn bộ dừng tại `src/features/media/contract.ts` đã khác giữa hai checkout. Ghi nhận riêng, chưa sửa. |
 | 24/12/2026 · G0 | [Baseline tổng hợp và đối chứng Firecrawl](../benchmarks/pdf-quality-g0.md) | 20 PDF, 23 trang, 640 lần chạy gồm 480 lần đo. 17 test đạt. G0 còn giới hạn tài liệu thật, API/queue, render Office và cấu hình VPS. |
 | 24/12/2026 · G1 | [Bộ phân tích và kết quả QA](../benchmarks/pdf-quality-g1.md) | 26 test G1 và 17 test G0 đạt. Dev TP4/FP0/FN0, holdout TP3/FP0/FN0. Năm môi trường analyzer khớp hash mã, sáu converter smoke đạt. Chưa bật vào job. |
-| G2–G8 | Chưa chạy | Chưa tăng giới hạn hoặc thay luồng chuyển đổi production. |
+| 24/12/2026 · G2 | [OCR theo trang](../benchmarks/pdf-quality-g2.md) | 13 test pipeline/retry, 3 test version/metadata đạt. API/Redis/worker và Chrome thật đạt, hủy và TTL/dọn tệp đạt. Cờ mặc định tắt. |
+| G3–G8 | Chưa chạy | Chưa tăng giới hạn hoặc phát hành thay đổi production. |
 
 Mỗi lần bàn giao bổ sung một hàng gồm mốc, phiên bản hai repo, cờ, tập mẫu, lệnh đã chạy, chênh lệch với bản cũ, giới hạn, người review và bước tiếp theo. Duyệt kế hoạch, duyệt triển khai, duyệt commit và quyền phát hành được ghi riêng.

@@ -7,10 +7,12 @@ import { jobRedis, JOB_SWEEP, REDIS_URL } from '../job-runtime/queue';
 import { cleanExpiredJobs } from '../job-runtime/storage';
 import { OCR_DIR, OCR_QUEUE, ocrCancelled } from './jobs';
 import type { OcrData, OcrResult } from './jobs';
+import { ocrCommand, parseOcrResult } from './processing';
 
 function recognize(input: string, attempt: string, data: OcrData, id: string) {
   return new Promise<Omit<OcrResult, 'attempt'>>((resolve, reject) => {
-    const processGroup = spawn('python3', ['src/features/ocr/recognize.py', input, attempt, data.kind, data.language], {
+    const command = ocrCommand(data.processingVersion);
+    const processGroup = spawn(command.executable, ['src/features/ocr/recognize.py', input, attempt, data.kind, data.language, ...command.extraArgs], {
       detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, OMP_THREAD_LIMIT: '1', TMPDIR: attempt },
     });
     let stdout = '';
@@ -39,9 +41,7 @@ function recognize(input: string, attempt: string, data: OcrData, id: string) {
       clearInterval(poll);
       if (reason || code !== 0) return reject(new Error(reason ? 'OCR: ' + reason : 'OCR process failed'));
       try {
-        const result = JSON.parse(stdout);
-        if (result.error) return reject(new Error('OCR: ' + result.error));
-        resolve(result);
+        resolve(parseOcrResult(stdout, data.processingVersion));
       } catch (error) { reject(error); }
     });
   });

@@ -1,6 +1,6 @@
 # Bộ phân tích PDF dùng chung · G1
 
-G1 cung cấp quan sát và khuyến nghị OCR cho QA. Các worker hiện tại chưa gọi bộ phân tích này. API chuyển đổi, quota, thời hạn và giới hạn production giữ nguyên. Firecrawl chỉ dùng ở benchmark G0.
+G1 cung cấp quan sát và khuyến nghị OCR. G2 gọi bộ phân tích trong job OCR có marker `page-v1`, được gắn khi `OCR_PAGE_ROUTING_ENABLED=1`. Job cũ giữ đường OCR cũ, cờ mới mặc định tắt. Quota, thời hạn và giới hạn production giữ nguyên. Firecrawl chỉ dùng ở benchmark G0.
 
 ## Gọi và đóng gói
 
