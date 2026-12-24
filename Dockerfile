@@ -38,10 +38,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-pikepdf
 USER node
 
 FROM dependencies AS ocr-worker
-RUN apt-get update && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr-vie tesseract-ocr-eng tesseract-ocr-osd poppler-utils python3-pil && rm -rf /var/lib/apt/lists/* && install -d -m 0700 -o node -g node /data/ocr
+RUN apt-get update && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr-vie tesseract-ocr-eng tesseract-ocr-osd poppler-utils python3-pil python3-venv && rm -rf /var/lib/apt/lists/* && install -d -m 0700 -o node -g node /data/ocr
+COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
+RUN python3 -m venv /opt/pdf-analysis && /opt/pdf-analysis/bin/pip install --no-cache-dir -r /tmp/pdf-analysis-requirements.txt
 COPY tsconfig.json ./
 COPY src/features/ocr ./src/features/ocr
+COPY src/features/pdf_analysis ./src/features/pdf_analysis
 COPY src/features/job-runtime ./src/features/job-runtime
+ENV PYTHONPATH=/app/src/features
 USER node
 CMD ["node", "--import", "tsx", "src/features/ocr/worker.ts"]
 FROM dependencies AS pptx-worker
@@ -59,8 +63,11 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie tesseract-ocr-eng tesseract-ocr-osd && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 -o node -g node /data/docx
 COPY src/features/pdf-docx/requirements.txt /tmp/docx-requirements.txt
-RUN python3 -m venv /opt/docx && /opt/docx/bin/pip install --no-cache-dir -r /tmp/docx-requirements.txt
+COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
+RUN python3 -m venv /opt/docx && /opt/docx/bin/pip install --no-cache-dir -r /tmp/docx-requirements.txt -r /tmp/pdf-analysis-requirements.txt
 COPY src/features/pdf-docx ./src/features/pdf-docx
+COPY src/features/pdf_analysis ./src/features/pdf_analysis
+ENV PYTHONPATH=/app/src/features
 USER node
 CMD ["node", "--import", "tsx", "src/features/pdf-docx/worker.ts"]
 
@@ -68,10 +75,13 @@ FROM dependencies AS xlsx-worker
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 -o node -g node /data/xlsx
 COPY src/features/pdf-xlsx/requirements.txt /tmp/xlsx-requirements.txt
-RUN python3 -m venv /opt/xlsx && /opt/xlsx/bin/pip install --no-cache-dir -r /tmp/xlsx-requirements.txt
+COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
+RUN python3 -m venv /opt/xlsx && /opt/xlsx/bin/pip install --no-cache-dir -r /tmp/xlsx-requirements.txt -r /tmp/pdf-analysis-requirements.txt
 COPY tsconfig.json ./
 COPY src/features/pdf-xlsx ./src/features/pdf-xlsx
+COPY src/features/pdf_analysis ./src/features/pdf_analysis
 COPY src/features/job-runtime ./src/features/job-runtime
+ENV PYTHONPATH=/app/src/features
 USER node
 CMD ["node", "--import", "tsx", "src/features/pdf-xlsx/worker.ts"]
 
@@ -85,8 +95,11 @@ ENV XLSX_WORKER_MODE=scan
 
 FROM pptx-worker AS editable-pptx-worker
 USER root
-RUN /opt/pptx/bin/pip install --no-cache-dir pdfplumber==0.11.11 \
+COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
+RUN /opt/pptx/bin/pip install --no-cache-dir -r /tmp/pdf-analysis-requirements.txt \
     && install -d -m 0700 -o node -g node /data/editable-pptx
+COPY src/features/pdf_analysis ./src/features/pdf_analysis
+ENV PYTHONPATH=/app/src/features
 USER node
 ENV PPTX_WORKER_MODE=editable
 

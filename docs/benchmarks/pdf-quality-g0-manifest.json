@@ -1,0 +1,1701 @@
+{
+  "schema_version": 1,
+  "coordinate_frame": "visible-page-top-left-pdf-points",
+  "font_sha256": "abdc775b21b1bc470d50c97e790d276f2054b7504e56e5bd3e64f48d68582322",
+  "documents": [
+    {
+      "id": "ruled",
+      "split": "dev",
+      "family": "administrative_grid",
+      "path": "ruled.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Bảng kê tiếp nhận\nNguyễn Thị Hồng - Đà Nẵng\nMã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Bảng kê tiếp nhận",
+              "bbox": [
+                50,
+                42,
+                223.8388671875,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Nguyễn Thị Hồng - Đà Nẵng",
+              "bbox": [
+                50,
+                86,
+                217.75390625,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "Mã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 2
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Hạng mục",
+                "Số tiền"
+              ],
+              [
+                "0012",
+                "Tiếp nhận hồ sơ",
+                "1.250.000,50"
+              ],
+              [
+                "0045",
+                "Đối chiếu giấy tờ",
+                "920.000"
+              ],
+              [
+                "0071",
+                "Bổ sung bản sao",
+                "75.000"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Hạng mục",
+                  "Số tiền"
+                ],
+                [
+                  "0012",
+                  "Tiếp nhận hồ sơ",
+                  "1.250.000,50"
+                ],
+                [
+                  "0045",
+                  "Đối chiếu giấy tờ",
+                  "920.000"
+                ],
+                [
+                  "0071",
+                  "Bổ sung bản sao",
+                  "75.000"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "sha256": "d3b8b8d127c4306f1c86a443e69a4d0093a4847ec4d27f409fa491860b539363"
+    },
+    {
+      "id": "borderless",
+      "split": "dev",
+      "family": "financial_alignment",
+      "path": "borderless.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Báo cáo chi phí\nKỳ báo cáo tháng mười hai\nMã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Báo cáo chi phí",
+              "bbox": [
+                50,
+                42,
+                195.283203125,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Kỳ báo cáo tháng mười hai",
+              "bbox": [
+                50,
+                86,
+                210.798828125,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "Mã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 2
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Hạng mục",
+                "Số tiền"
+              ],
+              [
+                "0012",
+                "Tiếp nhận hồ sơ",
+                "1.250.000,50"
+              ],
+              [
+                "0045",
+                "Đối chiếu giấy tờ",
+                "920.000"
+              ],
+              [
+                "0071",
+                "Bổ sung bản sao",
+                "75.000"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Hạng mục",
+                  "Số tiền"
+                ],
+                [
+                  "0012",
+                  "Tiếp nhận hồ sơ",
+                  "1.250.000,50"
+                ],
+                [
+                  "0045",
+                  "Đối chiếu giấy tờ",
+                  "920.000"
+                ],
+                [
+                  "0071",
+                  "Bổ sung bản sao",
+                  "75.000"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "sha256": "05313ba55aeb0d6103d44700abe0b495fc48c6d9dde99d882e5ee87890bc29ad"
+    },
+    {
+      "id": "columns_prose",
+      "split": "dev",
+      "family": "two_column_prose",
+      "path": "columns_prose.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "multi_column",
+          "text": "Hướng dẫn nộp hồ sơ\nChuẩn bị bản gốc.\nKiểm tra chữ ký.\nGiữ lại phiếu hẹn.\nTheo dõi kết quả.\nNhận thông báo mới.\nLiên hệ khi cần thiết.",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Hướng dẫn nộp hồ sơ",
+              "bbox": [
+                50,
+                42,
+                252.876953125,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Chuẩn bị bản gốc.",
+              "bbox": [
+                50,
+                105,
+                158.890625,
+                120.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "Kiểm tra chữ ký.",
+              "bbox": [
+                50,
+                134,
+                148.384765625,
+                149.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 2
+            },
+            {
+              "text": "Giữ lại phiếu hẹn.",
+              "bbox": [
+                50,
+                163,
+                155.65625,
+                178.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 3
+            },
+            {
+              "text": "Theo dõi kết quả.",
+              "bbox": [
+                320,
+                105,
+                424.82421875,
+                120.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 4
+            },
+            {
+              "text": "Nhận thông báo mới.",
+              "bbox": [
+                320,
+                134,
+                446.3515625,
+                149.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 5
+            },
+            {
+              "text": "Liên hệ khi cần thiết.",
+              "bbox": [
+                320,
+                163,
+                446.24609375,
+                178.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 6
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "587dc3e0f870076c23f5297fbadc459eddd591898edb802c37e10aa1cac11c64"
+    },
+    {
+      "id": "scan_clear",
+      "split": "dev",
+      "family": "notice_scan",
+      "path": "scan_clear.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "scan",
+          "text": "Thông báo trả kết quả\nNguyễn Văn Bình nhận giấy tờ ở Huế.\nNgày hẹn là 24/12/2026.",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Thông báo trả kết quả",
+              "bbox": [
+                50,
+                42,
+                261.6533203125,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 0
+            },
+            {
+              "text": "Nguyễn Văn Bình nhận giấy tờ ở Huế.",
+              "bbox": [
+                50,
+                86,
+                275.7265625,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Ngày hẹn là 24/12/2026.",
+              "bbox": [
+                50,
+                108,
+                198.751953125,
+                123.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 2
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "78e147c36033240de1736e0ee924fd27d4b63d046c0d2ae948a718887ff2f64f"
+    },
+    {
+      "id": "scan_degraded",
+      "split": "holdout",
+      "family": "transfer_scan",
+      "path": "scan_degraded.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "scan_degraded",
+          "text": "Phiếu chuyển tài liệu\nTrần Thị Thu đã kiểm tra bản sao.\nGửi tài liệu đến thành phố Đà Nẵng.",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Phiếu chuyển tài liệu",
+              "bbox": [
+                50,
+                42,
+                248.794921875,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 0
+            },
+            {
+              "text": "Trần Thị Thu đã kiểm tra bản sao.",
+              "bbox": [
+                50,
+                86,
+                253.390625,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Gửi tài liệu đến thành phố Đà Nẵng.",
+              "bbox": [
+                50,
+                108,
+                266.052734375,
+                123.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 2
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800,
+          "region_geometry": "approximate_after_rotation"
+        }
+      ],
+      "sha256": "f383ff816b160c95adc206825daef6526df816028e3260a0dd9840712126dbf6"
+    },
+    {
+      "id": "existing_ocr",
+      "split": "dev",
+      "family": "archival_search_layer",
+      "path": "existing_ocr.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "existing_ocr",
+          "text": "Biên nhận lưu trữ\nTài liệu đã có lớp chữ tìm kiếm.\nBảo toàn tiếng Việt và mã 000718.",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Biên nhận lưu trữ",
+              "bbox": [
+                50,
+                42,
+                214.5986328125,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Tài liệu đã có lớp chữ tìm kiếm.",
+              "bbox": [
+                50,
+                86,
+                238.28515625,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "Bảo toàn tiếng Việt và mã 000718.",
+              "bbox": [
+                50,
+                108,
+                260.216796875,
+                123.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 2
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "23a3122d904294c55f4b9d5996984f255fb683af57f82976727e8c2c38938224"
+    },
+    {
+      "id": "mixed_region",
+      "split": "dev",
+      "family": "native_scan_attachment",
+      "path": "mixed_region.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "mixed",
+          "text": "Tổng hợp chứng từ\nMã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000\nKết thúc bảng kê.",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Tổng hợp chứng từ",
+              "bbox": [
+                50,
+                42,
+                229.30322265625,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "kind": "table",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Kết thúc bảng kê.",
+              "bbox": [
+                50,
+                340,
+                156.25390625,
+                355.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 2
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Hạng mục",
+                "Số tiền"
+              ],
+              [
+                "0012",
+                "Tiếp nhận hồ sơ",
+                "1.250.000,50"
+              ],
+              [
+                "0045",
+                "Đối chiếu giấy tờ",
+                "920.000"
+              ],
+              [
+                "0071",
+                "Bổ sung bản sao",
+                "75.000"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                294
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Hạng mục",
+                  "Số tiền"
+                ],
+                [
+                  "0012",
+                  "Tiếp nhận hồ sơ",
+                  "1.250.000,50"
+                ],
+                [
+                  "0045",
+                  "Đối chiếu giấy tờ",
+                  "920.000"
+                ],
+                [
+                  "0071",
+                  "Bổ sung bản sao",
+                  "75.000"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "sha256": "b98f7e0117e040f114f8510a2a3981c3fa3d40a0415746901e290dd0d2e31f57"
+    },
+    {
+      "id": "mixed_pages",
+      "split": "holdout",
+      "family": "contract_attachment",
+      "path": "mixed_pages.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Hợp đồng cung cấp dịch vụ\nĐiều một: phạm vi công việc.",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Hợp đồng cung cấp dịch vụ",
+              "bbox": [
+                50,
+                55,
+                296.1376953125,
+                78.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Điều một: phạm vi công việc.",
+              "bbox": [
+                50,
+                110,
+                226.56640625,
+                125.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        },
+        {
+          "kind": "scan",
+          "text": "Phụ lục bàn giao\nBên nhận: Nguyễn Thị Mai.\nĐịa điểm bàn giao: Quảng Ngãi.\nMã phụ lục 004218. Tổng số kiện: 07.\nKý nhận sau khi kiểm đếm.\nTrang phụ lục",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Phụ lục bàn giao",
+              "bbox": [
+                64,
+                90,
+                205.17138671875,
+                112.1
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 0
+            },
+            {
+              "text": "Bên nhận: Nguyễn Thị Mai.",
+              "bbox": [
+                64,
+                147,
+                226.10546875,
+                162.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Địa điểm bàn giao: Quảng Ngãi.",
+              "bbox": [
+                64,
+                180,
+                256.0703125,
+                195.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 2
+            },
+            {
+              "text": "Mã phụ lục 004218. Tổng số kiện: 07.",
+              "bbox": [
+                64,
+                213,
+                290.283203125,
+                228.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 3
+            },
+            {
+              "text": "Ký nhận sau khi kiểm đếm.",
+              "bbox": [
+                64,
+                266,
+                227.171875,
+                281.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 4
+            },
+            {
+              "text": "Trang phụ lục",
+              "bbox": [
+                380,
+                730,
+                449.0283203125,
+                743.0
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 5
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "182ee405e93638757ae5ca343806ccdbe162eb5ee0e3dfa3fd37a63dc177078f"
+    },
+    {
+      "id": "illustration",
+      "split": "dev",
+      "family": "geometric_illustration",
+      "path": "illustration.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "illustration",
+          "text": "",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "",
+              "bbox": [
+                70,
+                270,
+                430,
+                650
+              ],
+              "kind": "image",
+              "ocr": false,
+              "order": 0
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "db129ac866b1e28beb8759441e3ef57275d81a9c8287e52afead178bb5564cee"
+    },
+    {
+      "id": "blank",
+      "split": "holdout",
+      "family": "blank_separator",
+      "path": "blank.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "blank",
+          "text": "",
+          "ocr": false,
+          "regions": [],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "45eb54913814494b4dd7089e423f092f1c8e0b114033798de2f9fcbe9e3abc49"
+    },
+    {
+      "id": "types",
+      "split": "dev",
+      "family": "ambiguous_typed_values",
+      "path": "types.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Bảng dữ liệu cần bảo toàn\nMã Diễn giải Giá trị\n00123456 Số tiền 1.250.000,50\n0901234567 Ngày 24/12/2026\n123456789012345678 Tỷ lệ 12,5%\n=1+1 Ngày chưa rõ 01/02/03",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Bảng dữ liệu cần bảo toàn",
+              "bbox": [
+                50,
+                42,
+                299.58837890625,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã Diễn giải Giá trị\n00123456 Số tiền 1.250.000,50\n0901234567 Ngày 24/12/2026\n123456789012345678 Tỷ lệ 12,5%\n=1+1 Ngày chưa rõ 01/02/03",
+              "bbox": [
+                50,
+                170,
+                550,
+                325
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã",
+                "Diễn giải",
+                "Giá trị"
+              ],
+              [
+                "00123456",
+                "Số tiền",
+                "1.250.000,50"
+              ],
+              [
+                "0901234567",
+                "Ngày",
+                "24/12/2026"
+              ],
+              [
+                "123456789012345678",
+                "Tỷ lệ",
+                "12,5%"
+              ],
+              [
+                "=1+1",
+                "Ngày chưa rõ",
+                "01/02/03"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                325
+              ],
+              "rows": [
+                [
+                  "Mã",
+                  "Diễn giải",
+                  "Giá trị"
+                ],
+                [
+                  "00123456",
+                  "Số tiền",
+                  "1.250.000,50"
+                ],
+                [
+                  "0901234567",
+                  "Ngày",
+                  "24/12/2026"
+                ],
+                [
+                  "123456789012345678",
+                  "Tỷ lệ",
+                  "12,5%"
+                ],
+                [
+                  "=1+1",
+                  "Ngày chưa rõ",
+                  "01/02/03"
+                ]
+              ]
+            }
+          ],
+          "expected_types": {
+            "A2": "text",
+            "A3": "text",
+            "A4": "text",
+            "A5": "text",
+            "C2": "number",
+            "C3": "date",
+            "C4": "percent",
+            "C5": "text"
+          }
+        }
+      ],
+      "sha256": "690dfa97343f32bf79a87b0c3113af35164ff65cb0906b9ad011d97948b9a39c"
+    },
+    {
+      "id": "continuation",
+      "split": "holdout",
+      "family": "continued_register",
+      "path": "continuation.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_table",
+          "text": "Danh sách tổng hợp\nMã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Danh sách tổng hợp",
+              "bbox": [
+                50,
+                42,
+                231.33593750000003,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã hồ sơ Hạng mục Số tiền\n0012 Tiếp nhận hồ sơ 1.250.000,50",
+              "bbox": [
+                50,
+                170,
+                550,
+                232
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Hạng mục",
+                "Số tiền"
+              ],
+              [
+                "0012",
+                "Tiếp nhận hồ sơ",
+                "1.250.000,50"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                232
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Hạng mục",
+                  "Số tiền"
+                ],
+                [
+                  "0012",
+                  "Tiếp nhận hồ sơ",
+                  "1.250.000,50"
+                ]
+              ],
+              "continuation_id": "receipts",
+              "repeated_header": false
+            }
+          ]
+        },
+        {
+          "kind": "native_table",
+          "text": "Danh sách tổng hợp - tiếp\nMã hồ sơ Hạng mục Số tiền\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Danh sách tổng hợp - tiếp",
+              "bbox": [
+                50,
+                42,
+                283.8330078125,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã hồ sơ Hạng mục Số tiền\n0045 Đối chiếu giấy tờ 920.000\n0071 Bổ sung bản sao 75.000",
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Hạng mục",
+                "Số tiền"
+              ],
+              [
+                "0045",
+                "Đối chiếu giấy tờ",
+                "920.000"
+              ],
+              [
+                "0071",
+                "Bổ sung bản sao",
+                "75.000"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Hạng mục",
+                  "Số tiền"
+                ],
+                [
+                  "0045",
+                  "Đối chiếu giấy tờ",
+                  "920.000"
+                ],
+                [
+                  "0071",
+                  "Bổ sung bản sao",
+                  "75.000"
+                ]
+              ],
+              "continuation_id": "receipts",
+              "repeated_header": true
+            }
+          ]
+        }
+      ],
+      "sha256": "41daae7ff32f07313ec236347af62d85753b0c22c7ba65a8e78bd3bb9decb4f1"
+    },
+    {
+      "id": "rotated_text",
+      "split": "holdout",
+      "family": "rotated_annotation",
+      "path": "rotated_text.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "rotated_text",
+          "text": "Văn bản xoay chín mươi độ",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Văn bản xoay chín mươi độ",
+              "bbox": [
+                85,
+                395.26611328125,
+                105,
+                600
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "0fd9a1057a39c6eef9a4bd1bb9714a8e02cbf5a736d3c8c7ed4af61212754f5d"
+    },
+    {
+      "id": "cropbox",
+      "split": "dev",
+      "family": "visible_crop_frame",
+      "path": "cropbox.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Nội dung trong vùng cắt.\nMã lưu trữ 000932.",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Nội dung trong vùng cắt.",
+              "bbox": [
+                50,
+                6,
+                199.958984375,
+                21.599999999999994
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã lưu trữ 000932.",
+              "bbox": [
+                50,
+                28,
+                164.5625,
+                43.599999999999994
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 720
+        }
+      ],
+      "sha256": "7b5fb445fe423569598161447ac862b24d99e253994748bffb6d207e3b333ccb"
+    },
+    {
+      "id": "headings_list",
+      "split": "holdout",
+      "family": "numbered_workflow",
+      "path": "headings_list.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_text",
+          "text": "Quy trình nhận hồ sơ\n1. Chuẩn bị giấy tờ.\n2. Kiểm tra thông tin.\n3. Nộp hồ sơ đúng hạn.",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Quy trình nhận hồ sơ",
+              "bbox": [
+                50,
+                42,
+                249.982421875,
+                66.7
+              ],
+              "kind": "heading",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "1. Chuẩn bị giấy tờ.",
+              "bbox": [
+                50,
+                86,
+                167.474609375,
+                101.6
+              ],
+              "kind": "list_item",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "2. Kiểm tra thông tin.",
+              "bbox": [
+                50,
+                108,
+                178.30859375,
+                123.6
+              ],
+              "kind": "list_item",
+              "ocr": false,
+              "order": 2
+            },
+            {
+              "text": "3. Nộp hồ sơ đúng hạn.",
+              "bbox": [
+                50,
+                130,
+                189.822265625,
+                145.6
+              ],
+              "kind": "list_item",
+              "ocr": false,
+              "order": 3
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "58c3b4f38cc907ea123e45df8321d16e2d28eda73221ec63ae9f5f294a43ee56"
+    },
+    {
+      "id": "independent_tables",
+      "split": "dev",
+      "family": "separate_inventory_registers",
+      "path": "independent_tables.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "native_table",
+          "text": "Kho văn phòng phẩm\nMã Tên hàng Số lượng\n010 Giấy in 15\n020 Bút bi 40",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Kho văn phòng phẩm",
+              "bbox": [
+                50,
+                42,
+                242.55957031250003,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã Tên hàng Số lượng\n010 Giấy in 15\n020 Bút bi 40",
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã",
+                "Tên hàng",
+                "Số lượng"
+              ],
+              [
+                "010",
+                "Giấy in",
+                "15"
+              ],
+              [
+                "020",
+                "Bút bi",
+                "40"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "rows": [
+                [
+                  "Mã",
+                  "Tên hàng",
+                  "Số lượng"
+                ],
+                [
+                  "010",
+                  "Giấy in",
+                  "15"
+                ],
+                [
+                  "020",
+                  "Bút bi",
+                  "40"
+                ]
+              ],
+              "continuation_id": "office-stock",
+              "repeated_header": false
+            }
+          ]
+        },
+        {
+          "kind": "native_table",
+          "text": "Kho vật tư xây dựng\nMã Tên hàng Số lượng\n010 Gạch lát 200\n020 Cát xây 8",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Kho vật tư xây dựng",
+              "bbox": [
+                50,
+                42,
+                232.32031250000003,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã Tên hàng Số lượng\n010 Gạch lát 200\n020 Cát xây 8",
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã",
+                "Tên hàng",
+                "Số lượng"
+              ],
+              [
+                "010",
+                "Gạch lát",
+                "200"
+              ],
+              [
+                "020",
+                "Cát xây",
+                "8"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                263
+              ],
+              "rows": [
+                [
+                  "Mã",
+                  "Tên hàng",
+                  "Số lượng"
+                ],
+                [
+                  "010",
+                  "Gạch lát",
+                  "200"
+                ],
+                [
+                  "020",
+                  "Cát xây",
+                  "8"
+                ]
+              ],
+              "continuation_id": "building-stock",
+              "repeated_header": false
+            }
+          ]
+        }
+      ],
+      "sha256": "ab21bc19069fd0cf91bd1c3e36fbc343897a2c29f855a859b3ef487246154555"
+    },
+    {
+      "id": "merged_multiline",
+      "split": "holdout",
+      "family": "hierarchical_service_table",
+      "path": "merged_multiline.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "merged_table",
+          "text": "Biểu thống kê nhiều cấp\nMã hồ sơ Chi tiết \n Công việc Số tiền\n00031 Đối chiếu\nbản chính 150.000\n00032 Bổ sung\nbản dịch 250.000",
+          "ocr": false,
+          "regions": [
+            {
+              "text": "Biểu thống kê nhiều cấp",
+              "bbox": [
+                50,
+                42,
+                269.181640625,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Mã hồ sơ Chi tiết \n Công việc Số tiền\n00031 Đối chiếu\nbản chính 150.000\n00032 Bổ sung\nbản dịch 250.000",
+              "bbox": [
+                50,
+                170,
+                550,
+                344
+              ],
+              "kind": "table",
+              "ocr": false,
+              "order": 1
+            }
+          ],
+          "tables": [
+            [
+              [
+                "Mã hồ sơ",
+                "Chi tiết",
+                ""
+              ],
+              [
+                "",
+                "Công việc",
+                "Số tiền"
+              ],
+              [
+                "00031",
+                "Đối chiếu\nbản chính",
+                "150.000"
+              ],
+              [
+                "00032",
+                "Bổ sung\nbản dịch",
+                "250.000"
+              ]
+            ]
+          ],
+          "width": 600,
+          "height": 800,
+          "tables_meta": [
+            {
+              "bbox": [
+                50,
+                170,
+                550,
+                344
+              ],
+              "rows": [
+                [
+                  "Mã hồ sơ",
+                  "Chi tiết",
+                  ""
+                ],
+                [
+                  "",
+                  "Công việc",
+                  "Số tiền"
+                ],
+                [
+                  "00031",
+                  "Đối chiếu\nbản chính",
+                  "150.000"
+                ],
+                [
+                  "00032",
+                  "Bổ sung\nbản dịch",
+                  "250.000"
+                ]
+              ],
+              "merged_ranges": [
+                "B1:C1"
+              ],
+              "header_rows": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "sha256": "299a3622a933225d11fba615d974ba9fb6bf1dbcd52f131f40a1453e5546ae0f"
+    },
+    {
+      "id": "stamp_overlap",
+      "split": "holdout",
+      "family": "stamped_acknowledgment",
+      "path": "stamp_overlap.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "mixed",
+          "text": "Phiếu xác nhận tiếp nhận\nHồ sơ đã được kiểm tra và đối chiếu.\nNgày nhận 24/12/2026. Mã 000126.\nĐÃ TIẾP NHẬN",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Phiếu xác nhận tiếp nhận",
+              "bbox": [
+                50,
+                42,
+                279.2802734375,
+                65.4
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 0
+            },
+            {
+              "text": "Hồ sơ đã được kiểm tra và đối chiếu.",
+              "bbox": [
+                50,
+                118,
+                270.04296875,
+                133.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 1
+            },
+            {
+              "text": "Ngày nhận 24/12/2026. Mã 000126.",
+              "bbox": [
+                50,
+                153,
+                266.78515625,
+                168.6
+              ],
+              "kind": "text",
+              "ocr": false,
+              "order": 2
+            },
+            {
+              "text": "ĐÃ TIẾP NHẬN",
+              "bbox": [
+                220,
+                100,
+                490,
+                240
+              ],
+              "kind": "stamp",
+              "ocr": true,
+              "order": 3
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800,
+          "preservation_regions": [
+            3
+          ]
+        }
+      ],
+      "sha256": "0b4a616cffb1fa797964d270a633e2e642351191de38a876d6fec9b517eb5d39"
+    },
+    {
+      "id": "shadow_scan",
+      "split": "dev",
+      "family": "shaded_payment_request",
+      "path": "shadow_scan.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "scan_shadow",
+          "text": "Giấy đề nghị thanh toán\nNgười đề nghị: Lê Thị Ánh.\nSố chứng từ 000480.\nChi phí đi lại: 850.000 đồng.\nĐề nghị kiểm tra và phê duyệt.",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Giấy đề nghị thanh toán",
+              "bbox": [
+                50,
+                42,
+                280.19873046875,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 0
+            },
+            {
+              "text": "Người đề nghị: Lê Thị Ánh.",
+              "bbox": [
+                50,
+                86,
+                208.724609375,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Số chứng từ 000480.",
+              "bbox": [
+                50,
+                108,
+                175.3671875,
+                123.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 2
+            },
+            {
+              "text": "Chi phí đi lại: 850.000 đồng.",
+              "bbox": [
+                50,
+                130,
+                219.58203125,
+                145.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 3
+            },
+            {
+              "text": "Đề nghị kiểm tra và phê duyệt.",
+              "bbox": [
+                50,
+                152,
+                237.365234375,
+                167.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 4
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800
+        }
+      ],
+      "sha256": "bc3e7b0c6a9ed9ead19c9f303bccb509301dbddc6c68f62ee84448b7f467073a"
+    },
+    {
+      "id": "damaged_tounicode",
+      "split": "dev",
+      "family": "broken_character_mapping",
+      "path": "damaged_tounicode.pdf",
+      "provenance": "synthetic",
+      "pages": [
+        {
+          "kind": "damaged_encoding",
+          "text": "Giấy xác nhận thông tin\nTrần Văn Đạt đã nhận đủ giấy tờ.\nSố hồ sơ 000509. Số tiền 3.500.000 đồng.",
+          "ocr": true,
+          "regions": [
+            {
+              "text": "Giấy xác nhận thông tin",
+              "bbox": [
+                50,
+                42,
+                278.13916015625,
+                66.7
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 0
+            },
+            {
+              "text": "Trần Văn Đạt đã nhận đủ giấy tờ.",
+              "bbox": [
+                50,
+                86,
+                250.080078125,
+                101.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 1
+            },
+            {
+              "text": "Số hồ sơ 000509. Số tiền 3.500.000 đồng.",
+              "bbox": [
+                50,
+                108,
+                302.87890625,
+                123.6
+              ],
+              "kind": "text",
+              "ocr": true,
+              "order": 2
+            }
+          ],
+          "tables": [],
+          "width": 600,
+          "height": 800,
+          "reference_render_sha256": "d22bc0c22c0370d2e8ef55e117d31b62f0371351f09f45eac40461f5ee74f11c"
+        }
+      ],
+      "sha256": "e805cfee9946d16349ab846b12b63f5c16a09474040e8b507250ab763d75e4c0"
+    }
+  ]
+}
