@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    await queue.add('convert', { expiresAt, session }, { jobId: id, attempts: 1 });
+    await queue.add('convert', { expiresAt, session, ...(process.env.DOCX_SMART_ENABLED === '1' ? { processingVersion: 'smart-v1' as const } : {}) }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
@@ -71,6 +71,8 @@ export async function GET(request: Request) {
       status.pages = job.returnvalue.pages;
       status.scanPages = job.returnvalue.scanPages;
       status.emptyPages = job.returnvalue.emptyPages;
+      status.fallbackPages = job.returnvalue.fallbackPages;
+      status.reviewPages = job.returnvalue.reviewPages;
     }
     return json(status);
   } catch { return unavailable(); }

@@ -189,6 +189,7 @@ services:
     environment:
       <<: *job-env
       DOCX_JOB_DIR: /data/docx
+      DOCX_SMART_ENABLED: ${DOCX_SMART_ENABLED:-0}
     volumes: [docx-data:/data/docx]
     networks: [jobs]
     depends_on:
@@ -267,6 +268,7 @@ services:
       SCAN_XLSX_JOB_DIR: /data/scan-xlsx
       XLSX_JOB_DIR: /data/xlsx
       DOCX_JOB_DIR: /data/docx
+      DOCX_SMART_ENABLED: ${DOCX_SMART_ENABLED:-0}
       EDITABLE_PPTX_ENABLED: ${EDITABLE_PPTX_ENABLED:-0}
       EDITABLE_PPTX_JOB_DIR: /data/editable-pptx
       PPTX_JOB_DIR: /data/pptx

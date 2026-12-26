@@ -1,0 +1,141 @@
+"""Editable native flow with conservative image fallback for uncertain regions."""
+import io
+import re
+import statistics
+from contextlib import closing
+
+import pdfplumber
+import pypdfium2 as pdfium
+from docx import Document
+from docx.shared import Inches
+from convert import clean, render, scan_text, intersects_midpoint
+from pdf_analysis import analyze_page
+
+
+def ordered(blocks, width):
+    lines = [b for b in blocks if b[2] == 'line']
+    gaps = []
+    for a in lines:
+        for b in lines:
+            if abs(a[0]-b[0]) < 4 and b[1]-a[3]['x1'] > width*.15:
+                gaps.append(((a[3]['x1']+b[1])/2,a[0]))
+    if len(gaps) >= 2:
+        pivot = statistics.median(g[0] for g in gaps)
+        start = min(g[1] for g in gaps)
+        end = max(g[1] for g in gaps)
+        footer = [b for b in blocks if b[0] > end+4]
+        top = [b for b in blocks if b[0] < start]
+        body = [b for b in blocks if start <= b[0] <= end+4]
+        if all(b[2] == 'line' and (b[3]['x1'] <= pivot or b[1] >= pivot) for b in body):
+            return sorted(top)+sorted([b for b in body if b[3]['x1'] <= pivot])+sorted([b for b in body if b[1] >= pivot])+sorted(footer)
+    return sorted(blocks, key=lambda b:(b[0],b[1]))
+
+
+def convert_smart(source, target):
+    doc = Document()
+    scans, empty, fallback, review = [], [], [], []
+    budget = 25_000_000
+    with pdfplumber.open(source) as pdf, pdfium.PdfDocument(source) as raster:
+        if not 1 <= len(pdf.pages) <= 15:
+            raise ValueError('Chọn PDF từ 1 đến 15 trang.')
+        count=len(pdf.pages)
+        for index, original in enumerate(pdf.pages):
+            number=index+1
+            if index: doc.add_page_break()
+            crop=original.cropbox or original.bbox
+            page=original.crop(crop)
+            with closing(raster[index]) as rendered:
+                quality=analyze_page(original).quality
+                if not page.chars and not page.rotation:
+                    scans.append(number)
+                    scratch=Document()
+                    if scan_text(rendered,scratch):
+                        for paragraph in scratch.paragraphs:
+                            if paragraph.text.strip():doc.add_paragraph(paragraph.text)
+                    else:
+                        fallback.append(number);review.append(number)
+                        with render(rendered,1800) as image,io.BytesIO() as data:
+                            image.save(data,format='PNG');budget-=data.tell()
+                            if budget<0:raise ValueError('Image budget exceeded')
+                            data.seek(0);doc.add_picture(data,width=Inches(6))
+                elif quality.suspect or page.rotation or any((im['x1']-im['x0'])*(im['bottom']-im['top']) > page.width*page.height*.8 for im in page.images):
+                    fallback.append(number)
+                    if quality.suspect: review.append(number)
+                    with render(rendered,1800) as image, io.BytesIO() as data:
+                        image.save(data,format='PNG');budget-=data.tell()
+                        if budget<0:raise ValueError('Tổng ảnh trong Word vượt 25 MB.')
+                        data.seek(0);doc.add_picture(data,width=Inches(6))
+                elif not page.chars:
+                    scans.append(number)
+                    if not scan_text(rendered,doc):empty.append(number)
+                else:
+                    tables=[];boxes=[];image_blocks=[]
+                    for im in page.images:
+                        box=(im['x0'],im['top'],im['x1'],im['bottom'])
+                        image_blocks.append((box[1],box[0],'image',box));boxes.append(box)
+                    for table in page.find_tables():
+                        rows=table.extract()
+                        if len(rows)>=2 and len(rows[0])>=2:
+                            if any(c is None for row in table.rows for c in row.cells):
+                                box=table.bbox
+                                image_blocks.append((box[1],box[0],'image',box));boxes.append(box)
+                                continue
+                            if len(rows)*len(rows[0])>800:raise ValueError('Bảng quá lớn.')
+                            tables.append((table.bbox[1],table.bbox[0],'table',rows));boxes.append(table.bbox)
+                    lines=page.filter(lambda o:o['object_type']!='char' or not intersects_midpoint(o,boxes)).extract_text_lines()
+                    # Split physical lines at column gutters before ordering.
+                    split=[]
+                    for line in lines:
+                        chars=sorted(line['chars'],key=lambda c:c['x0']);groups=[[]]
+                        for char in chars:
+                            if groups[-1] and char['x0']-groups[-1][-1]['x1']>page.width*.15:groups.append([])
+                            groups[-1].append(char)
+                        for group in groups:
+                            if not group:continue
+                            from pdfplumber.utils import extract_text
+                            text=extract_text(group).strip()
+                            split.append((line['top'],group[0]['x0'],'line',{'text':text,'chars':group,'x1':group[-1]['x1']}))
+                    sizes=sorted({round(c['size'],1) for c in page.chars if c['size']>0},reverse=True)
+                    body=statistics.median(c['size'] for c in page.chars)
+                    tiers=[size for size in sizes if size>=body*1.2][:3]
+                    last_body=None
+                    for _,_,kind,value in ordered(tables+image_blocks+split,page.width):
+                        if kind=='table':
+                            last_body=None
+                            table=doc.add_table(rows=len(value),cols=len(value[0]),style='Table Grid')
+                            for r,row in enumerate(value):
+                                for c,text in enumerate(row):table.cell(r,c).text=clean(text)
+                        elif kind=='image':
+                            last_body=None
+                            if number not in fallback:fallback.append(number)
+                            x0,y0,x1,y1=crop
+                            with render(rendered,1800) as image:
+                                sx,sy=image.width/(x1-x0),image.height/(y1-y0)
+                                bounds=(max(0,round((value[0]-x0)*sx)),max(0,round((value[1]-y0)*sy)),min(image.width,round((value[2]-x0)*sx)),min(image.height,round((value[3]-y0)*sy)))
+                                if bounds[2]>bounds[0] and bounds[3]>bounds[1]:
+                                    with image.crop(bounds) as clip,io.BytesIO() as data:
+                                        clip.save(data,format='PNG');budget-=data.tell()
+                                        if budget<0:raise ValueError('Image budget exceeded')
+                                        data.seek(0);doc.add_picture(data,width=Inches(min(6,(value[2]-value[0])/72)))
+                        else:
+                            text=clean(value['text']);size=statistics.median(c['size'] for c in value['chars'])
+                            if not text:continue
+                            if tiers and size>=min(tiers):
+                                last_body=None
+                                doc.add_heading(text,level=min(3,1+min(range(len(tiers)),key=lambda n:abs(tiers[n]-size))))
+                            elif re.match(r'^\s*[•●\-]\s+',text):
+                                last_body=None
+                                doc.add_paragraph(re.sub(r'^\s*[•●\-]\s+','',text),style='List Bullet')
+                            elif re.match(r'^\s*\d+[.)]\s+',text):
+                                last_body=None
+                                doc.add_paragraph(re.sub(r'^\s*\d+[.)]\s+','',text),style='List Number')
+                            else:
+                                left=min(c['x0'] for c in value['chars']);top=min(c['top'] for c in value['chars']);bottom=max(c['bottom'] for c in value['chars'])
+                                if last_body and abs(left-last_body[1])<12 and 0<=top-last_body[2]<=size*.8:
+                                    paragraph=last_body[0];paragraph.add_run(' '+text)
+                                else:paragraph=doc.add_paragraph(text)
+                                last_body=(paragraph,left,bottom)
+            original.close()
+    if len(empty)==count:raise ValueError('Không tìm thấy chữ rõ trên bản scan.')
+    doc.save(target)
+    return {'pages':count,'scanPages':scans,'emptyPages':empty,'fallbackPages':fallback,'reviewPages':review}

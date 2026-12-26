@@ -158,7 +158,11 @@ def convert(source, target):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(convert(*sys.argv[1:])))
+        if len(sys.argv) == 4 and sys.argv[3] == 'smart-v1':
+            from smart import convert_smart
+            print(json.dumps(convert_smart(*sys.argv[1:3])))
+        else:
+            print(json.dumps(convert(*sys.argv[1:])))
     except ValueError as error:
         print(json.dumps({"error": str(error)}))
     except (PDFPasswordIncorrect, PDFSyntaxError, pdfium.PdfiumError):
