@@ -48,9 +48,11 @@ def main(base, fixtures, output):
 
     for name, expected in [('ruled.pdf', {'textPages': [1], 'ocrPages': [], 'deferredPages': []}),
                            ('scan_clear.pdf', {'ocrPages': [1], 'deferredPages': []}),
-                           ('mixed_region.pdf', {'ocrPages': [], 'deferredPages': [1]})]:
+                           ('mixed_region.pdf', {'ocrPages': [], 'deferredPages': [], 'regionPages': [1]} if '--region' in sys.argv else {'ocrPages': [], 'deferredPages': [1]})]:
         token = upload(name)
         state = wait(owner, token, {'ready'})
+        if '--region' in sys.argv:
+            assert owner.send('/api/ocr/result?format=region-text-1.json', token)[0] == 400
         for key, value in expected.items():
             assert state[key] == value, state
         for kind in ('txt', 'pdf'):
@@ -63,7 +65,11 @@ def main(base, fixtures, output):
             (output/(name+'.'+kind)).write_bytes(data)
         recognized = (output/(name+'.txt')).read_text()
         assert recognized.strip()
-        if name in ('ruled.pdf', 'mixed_region.pdf'):
+        if name == 'mixed_region.pdf' and '--region' in sys.argv:
+            assert recognized.count('0012') == 1
+            assert recognized.index('Tổng hợp chứng từ') < recognized.index('0012') < recognized.index('Kết thúc bảng kê.')
+            assert text(output/(name+'.pdf')).count('0012') == 1
+        elif name in ('ruled.pdf', 'mixed_region.pdf'):
             assert ' '.join(text(output/(name+'.pdf')).split()) == ' '.join(text(fixtures/name).split())
         evidence[-1]['ready'] = state
 

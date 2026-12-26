@@ -38,7 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-pikepdf
 USER node
 
 FROM dependencies AS ocr-worker
-RUN apt-get update && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr-vie tesseract-ocr-eng tesseract-ocr-osd poppler-utils python3-pil python3-venv && rm -rf /var/lib/apt/lists/* && install -d -m 0700 -o node -g node /data/ocr
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core ocrmypdf tesseract-ocr-vie tesseract-ocr-eng tesseract-ocr-osd poppler-utils python3-pil python3-venv && rm -rf /var/lib/apt/lists/* && install -d -m 0700 -o node -g node /data/ocr
 COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
 RUN python3 -m venv --system-site-packages /opt/pdf-analysis && /opt/pdf-analysis/bin/pip install --no-cache-dir -r /tmp/pdf-analysis-requirements.txt
 COPY tsconfig.json ./

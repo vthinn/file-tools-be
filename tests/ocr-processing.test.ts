@@ -11,6 +11,16 @@ test('only new enabled jobs acquire the page processing version', () => {
   assert.throws(() => ocrCommand('future-version'), /version/);
 });
 
+test('region processing needs both flags and saved versions remain stable', () => {
+  assert.equal(processingVersionForNewJob('1', '1'), 'region-v1');
+  assert.equal(processingVersionForNewJob('0', '1'), undefined);
+  assert.equal(processingVersionForNewJob(undefined, '1'), undefined);
+  assert.equal(processingVersionForNewJob('1', '0'), 'page-v1');
+  assert.equal(processingVersionForNewJob('1', 'true'), 'page-v1');
+  assert.deepEqual(ocrCommand('region-v1'), { executable: '/opt/pdf-analysis/bin/python', extraArgs: ['region-v1'] });
+  assert.deepEqual(ocrCommand('page-v1'), { executable: '/opt/pdf-analysis/bin/python', extraArgs: ['page-v1'] });
+});
+
 test('accepts bounded legacy and page metadata but drops unexpected content', () => {
   assert.deepEqual(parseOcrResult('{"textPages":[1],"emptyPages":[],"text":"private"}', undefined),
     { textPages: [1], emptyPages: [] });
@@ -24,4 +34,15 @@ test('rejects invalid page arrays and missing metadata rather than publishing ma
   }
   assert.throws(() => parseOcrResult('{"textPages":[],"emptyPages":[]}', 'page-v1'));
   assert.throws(() => parseOcrResult('{"error":"Không đọc được chữ."}', undefined), /OCR: Không đọc/);
+});
+
+test('region results require bounded region metadata without changing old results', () => {
+  const base = { textPages: [1], emptyPages: [], ocrPages: [], deferredPages: [], reviewPages: [] };
+  assert.deepEqual(parseOcrResult(JSON.stringify({ ...base, regionPages: [1], text: 'private' }), 'region-v1'),
+    { ...base, regionPages: [1] });
+  assert.throws(() => parseOcrResult(JSON.stringify(base), 'region-v1'));
+  for (const regionPages of [[0], [16], [1, 1], ['1']]) {
+    assert.throws(() => parseOcrResult(JSON.stringify({ ...base, regionPages }), 'region-v1'));
+  }
+  assert.deepEqual(parseOcrResult(JSON.stringify({ ...base, regionPages: [1] }), 'page-v1'), base);
 });

@@ -19,6 +19,8 @@ observation = analyze_page(open_page, renderer=render_visible_page)
 
 Module được copy và có `PYTHONPATH=/app/src/features` trong OCR, DOCX, XLSX, scan XLSX và PPTX chỉnh sửa. OCR QA dùng `/opt/pdf-analysis/bin/python`, các worker Office dùng môi trường `/opt/docx`, `/opt/xlsx`, `/opt/pptx` hiện có. System Python của OCR vẫn nguyên. PPTX ảnh không cài bộ phân tích. Phụ thuộc chung chỉ gồm pdfplumber, PDFium và Pillow đã ghim phiên bản.
 
+G3 dùng marker `region-v1` khi cả cờ theo trang và `OCR_REGION_ROUTING_ENABLED` cùng bật, mặc định tắt. Hợp nhất nằm ở `src/features/ocr/region_pipeline.py`, giữ pixel và lớp chữ gốc, ghi sidecar riêng có TTL cho các bộ xuất sau. Xem `docs/benchmarks/pdf-quality-g3.md` cho các test, giới hạn và cách giữ G2 khi một vùng không được xác minh an toàn.
+
 CLI QA mặc định tắt giống API Python. Không đưa kết quả phân tích vào log production.
 
 ```sh

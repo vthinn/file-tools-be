@@ -93,11 +93,12 @@ def image_text(source, out, language):
     return text, confidence < 70
 
 
-def process(source, directory, kind, language):
+def process(source, directory, kind, language, region_mode=False):
     out = Path(directory)
     if language not in ('vie', 'vie+eng') or kind not in ('pdf', 'image'):
         raise ValueError('Tệp hoặc tùy chọn OCR không hợp lệ.')
     existing, routed, deferred, review = [], [], [], []
+    region_pages = []
     if kind == 'image':
         text, low_confidence = image_text(source, out, language)
         recognized = [text]
@@ -122,6 +123,23 @@ def process(source, directory, kind, language):
                 native = ''.join(c for c in original[index] if not c.isspace())
                 tiny_label = bool(native) and len(native) <= 4 and native.isdecimal()
                 if observation.kind == 'mixed' and not observation.quality.suspect and native and not tiny_label:
+                    if region_mode:
+                        from region_pipeline import fuse
+                        with pikepdf.Pdf.new() as backup:
+                            backup.pages.append(pdf.pages[index])
+                            try:
+                                text, added, unresolved = fuse(source, pdf, index, observation, out, language, run)
+                            except (ValueError, OSError, subprocess.SubprocessError, pikepdf.PdfError):
+                                pdf.pages[index] = backup.pages[0]
+                                text, added, unresolved = '', False, True
+                        if added:
+                            recognized[index] = text
+                            region_pages.append(number)
+                        if unresolved:
+                            review.append(number)
+                            deferred.append(number)
+                        existing.append(number)
+                        continue
                     deferred.append(number)
                     existing.append(number)
                     continue
@@ -157,13 +175,16 @@ def process(source, directory, kind, language):
     if len(empty) == len(recognized):
         raise ValueError('Không tìm thấy chữ rõ. Hãy thử tệp sắc nét hơn.')
     (out / 'out.txt').write_text(unicodedata.normalize('NFC', '\n\n'.join(t.strip() for t in recognized))+'\n')
-    return {'textPages': existing, 'emptyPages': empty, 'ocrPages': routed,
-            'deferredPages': deferred, 'reviewPages': review}
+    result = {'textPages': existing, 'emptyPages': empty, 'ocrPages': routed,
+              'deferredPages': deferred, 'reviewPages': review}
+    if region_mode:
+        result['regionPages'] = region_pages
+    return result
 
 
-def main(*args):
+def main(*args, region_mode=False):
     try:
-        print(json.dumps(process(*args)))
+        print(json.dumps(process(*args, region_mode=region_mode)))
     except pikepdf.PasswordError:
         print(json.dumps({'error': 'Hãy mở khóa PDF trước khi OCR.'}))
     except ValueError as error:

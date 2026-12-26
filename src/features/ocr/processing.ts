@@ -1,12 +1,14 @@
 import type { OcrProcessingVersion } from './contract';
 
-export function processingVersionForNewJob(flag: string | undefined): OcrProcessingVersion | undefined {
-  return flag === '1' ? 'page-v1' : undefined;
+export function processingVersionForNewJob(pageFlag: string | undefined, regionFlag?: string): OcrProcessingVersion | undefined {
+  if (pageFlag !== '1') return undefined;
+  return regionFlag === '1' ? 'region-v1' : 'page-v1';
 }
 
 export function ocrCommand(version: unknown) {
   if (version === undefined) return { executable: 'python3', extraArgs: [] as string[] };
   if (version === 'page-v1') return { executable: '/opt/pdf-analysis/bin/python', extraArgs: ['page-v1'] };
+  if (version === 'region-v1') return { executable: '/opt/pdf-analysis/bin/python', extraArgs: ['region-v1'] };
   throw new Error('Unsupported OCR processing version');
 }
 
@@ -25,8 +27,10 @@ export function parseOcrResult(stdout: string, version: unknown) {
   const result = value as Record<string, unknown>;
   if (typeof result.error === 'string') throw new Error('OCR: ' + result.error.slice(0, 500));
   const base = { textPages: pageNumbers(result.textPages), emptyPages: pageNumbers(result.emptyPages) };
-  return version === 'page-v1' ? {
+  if (version === undefined) return base;
+  const page = {
     ...base, ocrPages: pageNumbers(result.ocrPages), deferredPages: pageNumbers(result.deferredPages),
     reviewPages: pageNumbers(result.reviewPages),
-  } : base;
+  };
+  return version === 'region-v1' ? { ...page, regionPages: pageNumbers(result.regionPages) } : page;
 }

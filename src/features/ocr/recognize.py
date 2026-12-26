@@ -4,9 +4,9 @@ import subprocess
 import sys
 import unicodedata
 
-if len(sys.argv) == 6 and sys.argv[5] == 'page-v1':
+if len(sys.argv) == 6 and sys.argv[5] in ('page-v1', 'region-v1'):
     from page_pipeline import main
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:5], region_mode=sys.argv[5] == 'region-v1')
     sys.exit(0)
 
 import pikepdf

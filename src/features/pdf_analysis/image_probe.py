@@ -10,7 +10,7 @@ from statistics import median
 def _remove_rules(mask, width, height):
     # Remove grid strokes before measuring character-sized components. This
     # avoids joining every letter touching the edge into one enormous object.
-    removed = set()
+    removed = bytearray(width * height)
     for y in range(height):
         start = None
         for x in range(width + 1):
@@ -19,7 +19,8 @@ def _remove_rules(mask, width, height):
                 start = x
             elif not present and start is not None:
                 if x - start >= max(35, width // 5):
-                    removed.update(y * width + i for i in range(start, x))
+                    for i in range(start, x):
+                        removed[y * width + i] = 1
                 start = None
     for x in range(width):
         start = None
@@ -29,10 +30,12 @@ def _remove_rules(mask, width, height):
                 start = y
             elif not present and start is not None:
                 if y - start >= max(35, height // 3):
-                    removed.update(j * width + x for j in range(start, y))
+                    for j in range(start, y):
+                        removed[j * width + x] = 1
                 start = None
-    for index in removed:
-        mask[index] = 0
+    for index, erase in enumerate(removed):
+        if erase:
+            mask[index] = 0
 
 
 def _components(mask, width, height):

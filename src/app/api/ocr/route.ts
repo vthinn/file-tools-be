@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    const processingVersion = processingVersionForNewJob(process.env.OCR_PAGE_ROUTING_ENABLED);
+    const processingVersion = processingVersionForNewJob(process.env.OCR_PAGE_ROUTING_ENABLED, process.env.OCR_REGION_ROUTING_ENABLED);
     await queue.add(kind, { kind, language, expiresAt, session, ...(processingVersion ? { processingVersion } : {}) }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
@@ -83,6 +83,7 @@ export async function GET(request: Request) {
       status.ocrPages = job.returnvalue.ocrPages;
       status.deferredPages = job.returnvalue.deferredPages;
       status.reviewPages = job.returnvalue.reviewPages;
+      status.regionPages = job.returnvalue.regionPages;
     }
     return json(status);
   } catch { return unavailable(); }
