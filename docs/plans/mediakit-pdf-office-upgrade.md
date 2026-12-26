@@ -1,8 +1,8 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · G5a đã kiểm chứng local, cờ mặc định tắt** · 24/12/2026
+**Trạng thái · G5b đã kiểm chứng local, cờ mặc định tắt** · 26/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
-**Lần tiếp theo** · Đọc báo cáo G3, sidecar và các giới hạn trước khi triển khai bộ xuất Word G4. Hai repo dùng nhánh `feat/pdf-analysis-g1`. Người dùng đã cho phép commit G3 sau kiểm chứng. Ghi kết quả từng mốc vào cuối tài liệu này.
+**Lần tiếp theo** · G5c chưa triển khai: đọc báo cáo G5b và giới hạn trước khi làm nối bảng/kiểu dữ liệu. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
 
 ## Kết quả cần đạt
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Công việc theo giai đoạn
 
-G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4 đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
+G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
 
 | Mốc | Phụ thuộc | Đầu mối | Bàn giao và điều kiện chuyển tiếp |
 |---|---|---|---|
@@ -233,3 +233,7 @@ G4 smart-v1 đã hoàn tất trên nhánh feat/pdf-analysis-g1, cờ DOCX_SMART_
 ## Bàn giao G5a
 
 G5a đã thêm smart-v1 native sau cờ XLSX_SMART_ENABLED mặc định 0, giữ scan ở đường riêng. Sáu test Python kiểm chứng đủ 12/12 ô có viền, không viền và scan, giá trị, hàng/cột, công thức dạng chuỗi, provenance và vùng nghi ngờ; hai test Node version/metadata và typecheck BE đạt. Xem docs/benchmarks/pdf-quality-g5a.md. Chưa triển khai G5b/G5c hoặc tăng giới hạn.
+
+## Bàn giao G5b · 26/12/2026
+
+G5b `structured-v1` native và scan đã kiểm chứng local sau hai cờ `XLSX_SMART_ENABLED` + `XLSX_STRUCTURE_ENABLED` mặc định 0. Giữ marker cũ và đường scan cũ; kiểm tra phủ kín lưới, ô gộp ngang/dọc/2×2, nhiều dòng, tiêu đề nhiều tầng, hàng/cột trống và chuỗi nguyên bản. 14 test Python G5a/G5b, 3 test Node, typecheck, tám ca Chrome G5b, năm ca hồi quy G5a và tám tệp roundtrip độc lập LibreOffice Calc đạt. Scan chỉ hợp nhất khi đường ngăn được xác định vắng theo ngưỡng trong khung đóng; từ chối cấu trúc mơ hồ. Kiểm tra bốn tổ hợp cờ và marker job đạt. Xem [báo cáo G5b](../benchmarks/pdf-quality-g5b.md). Chưa triển khai G5c hoặc tăng giới hạn. Người dùng đã cho phép commit FE/BE sau kiểm chứng; chưa cho phép phát hành production.

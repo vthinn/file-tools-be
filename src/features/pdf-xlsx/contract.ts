@@ -1,5 +1,5 @@
 export const MAX_XLSX_SOURCE_BYTES = 30_000_000;
-export type XlsxProcessingVersion = 'smart-v1';
+export type XlsxProcessingVersion = 'smart-v1' | 'structured-v1';
 export type XlsxStatus = {
   state: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
   expiresAt: number;
@@ -7,5 +7,7 @@ export type XlsxStatus = {
   skipped?: number;
   review?: number;
   borderlessTables?: number;
+  mergedCells?: number;
+  multilineCells?: number;
   error?: string;
 };

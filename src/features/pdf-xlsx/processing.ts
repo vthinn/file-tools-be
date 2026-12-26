@@ -1,9 +1,11 @@
-export function xlsxVersion(flag: string | undefined, scan: boolean) {
+export function xlsxVersion(flag: string | undefined, scan: boolean, structureFlag?: string) {
+  if (flag === '1' && structureFlag === '1') return 'structured-v1' as const;
   return !scan && flag === '1' ? 'smart-v1' as const : undefined;
 }
 
 export function xlsxArgs(version: unknown, scan: boolean): string[] {
   if (version === undefined) return [];
+  if (version === 'structured-v1') return ['structured-v1'];
   if (version === 'smart-v1' && !scan) return ['smart-v1'];
   throw new Error('Unsupported XLSX processing version');
 }
@@ -23,5 +25,6 @@ export function parseXlsxResult(stdout: string, version: unknown, scan: boolean)
   if (!tables) throw new Error('Invalid XLSX table count');
   return { tables, skipped: count(result.skipped, 100_000),
     ...(result.review === undefined ? {} : { review: count(result.review, 40_000) }),
-    ...(version === 'smart-v1' ? { borderlessTables: count(result.borderlessTables, tables) } : {}) };
+    ...(version === 'smart-v1' || version === 'structured-v1' ? { borderlessTables: count(result.borderlessTables, tables) } : {}),
+    ...(version === 'structured-v1' ? { mergedCells: count(result.mergedCells, 40_000), multilineCells: count(result.multilineCells, 40_000) } : {}) };
 }

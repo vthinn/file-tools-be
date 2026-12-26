@@ -101,9 +101,9 @@ def convert(source, target, page_range):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 5 and sys.argv[4] == 'smart-v1':
+        if len(sys.argv) == 5 and sys.argv[4] in ('smart-v1', 'structured-v1'):
             from smart import convert_smart
-            print(json.dumps(convert_smart(*sys.argv[1:4])))
+            print(json.dumps(convert_smart(*sys.argv[1:4], structured=sys.argv[4] == 'structured-v1')))
         else:
             print(json.dumps(convert(*sys.argv[1:])))
     except ValueError as error:
