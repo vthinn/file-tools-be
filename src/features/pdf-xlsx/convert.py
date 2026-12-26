@@ -101,7 +101,11 @@ def convert(source, target, page_range):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(convert(*sys.argv[1:])))
+        if len(sys.argv) == 5 and sys.argv[4] == 'smart-v1':
+            from smart import convert_smart
+            print(json.dumps(convert_smart(*sys.argv[1:4])))
+        else:
+            print(json.dumps(convert(*sys.argv[1:])))
     except ValueError as error:
         print(json.dumps({"error": str(error)}))
     except (PDFPasswordIncorrect, PDFSyntaxError):

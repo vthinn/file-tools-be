@@ -8,6 +8,7 @@ import { publishUpload } from '../../../features/job-runtime/storage';
 import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
 import { MAX_XLSX_SOURCE_BYTES } from '../../../features/pdf-xlsx/contract';
 import type { XlsxStatus } from '../../../features/pdf-xlsx/contract';
+import { xlsxVersion } from '../../../features/pdf-xlsx/processing';
 import { SCAN_XLSX_DIR, scanXlsxEnabled, scanXlsxQueue, XLSX_DIR, xlsxQueue } from '../../../features/pdf-xlsx/jobs';
 
 export const runtime = 'nodejs';
@@ -56,7 +57,9 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    await queue.add('convert', { range, expiresAt, session, ...(scan ? { language } : {}) }, { jobId: id, attempts: 1 });
+    await queue.add('convert', { range, expiresAt, session, ...(scan ? { language } : {}),
+      ...(xlsxVersion(process.env.XLSX_SMART_ENABLED, scan) ? { processingVersion: 'smart-v1' as const } : {}),
+    }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
@@ -83,6 +86,7 @@ export async function GET(request: Request) {
       status.tables = job.returnvalue.tables;
       status.skipped = job.returnvalue.skipped;
       status.review = job.returnvalue.review;
+      status.borderlessTables = job.returnvalue.borderlessTables;
     }
     return json(status);
   } catch { return unavailable(); }

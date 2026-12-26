@@ -264,6 +264,7 @@ services:
       PGUSER: ${POSTGRES_APP_USER:-filetools_app}
       PGPASSWORD: ${POSTGRES_APP_PASSWORD:-local-app-only}
       MEDIA_JOB_DIR: /data/media
+      XLSX_SMART_ENABLED: ${XLSX_SMART_ENABLED:-0}
       SCAN_XLSX_ENABLED: ${SCAN_XLSX_ENABLED:-0}
       SCAN_XLSX_JOB_DIR: /data/scan-xlsx
       XLSX_JOB_DIR: /data/xlsx

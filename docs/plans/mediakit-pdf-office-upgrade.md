@@ -1,6 +1,6 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · G4 đã triển khai, kiểm chứng local đạt, cờ mặc định tắt** · 24/12/2026
+**Trạng thái · G5a đã kiểm chứng local, cờ mặc định tắt** · 24/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
 **Lần tiếp theo** · Đọc báo cáo G3, sidecar và các giới hạn trước khi triển khai bộ xuất Word G4. Hai repo dùng nhánh `feat/pdf-analysis-g1`. Người dùng đã cho phép commit G3 sau kiểm chứng. Ghi kết quả từng mốc vào cuối tài liệu này.
 
@@ -229,3 +229,7 @@ Mỗi lần bàn giao bổ sung một hàng gồm mốc, phiên bản hai repo, 
 ## Bàn giao G4
 
 G4 smart-v1 đã hoàn tất trên nhánh feat/pdf-analysis-g1, cờ DOCX_SMART_ENABLED mặc định 0. Bốn test Python thực tế, typecheck/build, Chrome Việt/Anh và LibreOffice edit-roundtrip đạt. Xem docs/benchmarks/pdf-quality-g4.md. Mixed ảnh bảng giữ ảnh vùng theo lựa chọn bảo toàn, chưa tích hợp chữ G3 vào bảng Word. Người dùng đã cho phép commit FE/BE sau kiểm chứng. G5 chưa triển khai.
+
+## Bàn giao G5a
+
+G5a đã thêm smart-v1 native sau cờ XLSX_SMART_ENABLED mặc định 0, giữ scan ở đường riêng. Sáu test Python kiểm chứng đủ 12/12 ô có viền, không viền và scan, giá trị, hàng/cột, công thức dạng chuỗi, provenance và vùng nghi ngờ; hai test Node version/metadata và typecheck BE đạt. Xem docs/benchmarks/pdf-quality-g5a.md. Chưa triển khai G5b/G5c hoặc tăng giới hạn.

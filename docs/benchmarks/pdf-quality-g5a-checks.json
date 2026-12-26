@@ -1,0 +1,17 @@
+{
+  "scope": "G5a synthetic/local",
+  "python_tests": 6,
+  "node_tests": 2,
+  "browser_cases": 5,
+  "libreoffice_roundtrip": "passed",
+  "limitations": [
+    "no universal borderless coverage",
+    "no real independent corpus or VPS SLA",
+    "no G5b/G5c"
+  ],
+  "source_sha256": {
+    "src/features/pdf-xlsx/smart.py": "39c15e73e8ace1056eb8163afb72544d50dce2a06d67ca982b4789eb21f4a011",
+    "src/features/pdf-xlsx/processing.ts": "d362bf0da17900b0764d0765c33f7d3732d06f18bea410b79cf9d8702b39e90c",
+    "src/features/pdf-xlsx/worker.ts": "44040da3caf3724f7c5838f6f4009fcd1e03652f95acc859ce27e5dc0c91e6a3"
+  }
+}
