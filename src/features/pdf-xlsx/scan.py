@@ -163,6 +163,9 @@ def recognize_cell(gray, language, structured=False):
 
 
 def convert(source, target, page_range, language="vie", version=None):
+    if version == "data-v1":
+        from data import convert_scan
+        return convert_scan(source,target,page_range,language)
     if version not in (None,"structured-v1"):raise ValueError("Unsupported XLSX processing version")
     structured=version=="structured-v1"
     book = Workbook()

@@ -29,3 +29,18 @@ test('structured jobs require both flags and retain a saved version for either w
   }
   assert.deepEqual(parseXlsxResult('{"tables":1,"skipped":0,"mergedCells":5,"multilineCells":5}', undefined, true),{tables:1,skipped:0});
 });
+
+test('data jobs require all three flags and reject malformed data counts', () => {
+  for (const scan of [false,true]) {
+    for (const smart of ['0','1']) for (const structure of ['0','1']) for (const data of ['0','1']) {
+      assert.equal(xlsxVersion(smart,scan,structure,data),smart==='1'&&structure==='1'&&data==='1'?'data-v1':smart==='1'&&structure==='1'?'structured-v1':smart==='1'&&!scan?'smart-v1':undefined);
+    }
+    assert.deepEqual(xlsxArgs('data-v1',scan),['data-v1']);
+    const value={tables:1,skipped:0,borderlessTables:0,mergedCells:0,multilineCells:0,joinedTables:2,repeatedHeaders:2,typedCells:9};
+    assert.deepEqual(parseXlsxResult(JSON.stringify({...value,text:'private'}),'data-v1',scan),value);
+    for (const patch of [{joinedTables:60},{repeatedHeaders:301},{typedCells:40001},{typedCells:-1},{joinedTables:1.5},{repeatedHeaders:undefined}]) {
+      assert.throws(()=>parseXlsxResult(JSON.stringify({...value,...patch}),'data-v1',scan));
+    }
+    assert.deepEqual(xlsxArgs('structured-v1',scan),['structured-v1']);
+  }
+});

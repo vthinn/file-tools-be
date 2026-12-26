@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    const processingVersion = xlsxVersion(process.env.XLSX_SMART_ENABLED, scan, process.env.XLSX_STRUCTURE_ENABLED);
+    const processingVersion = xlsxVersion(process.env.XLSX_SMART_ENABLED, scan, process.env.XLSX_STRUCTURE_ENABLED, process.env.XLSX_DATA_ENABLED);
     await queue.add('convert', { range, expiresAt, session, ...(scan ? { language } : {}),
       ...(processingVersion ? { processingVersion } : {}),
     }, { jobId: id, attempts: 1 });
@@ -90,6 +90,9 @@ export async function GET(request: Request) {
       status.borderlessTables = job.returnvalue.borderlessTables;
       status.mergedCells = job.returnvalue.mergedCells;
       status.multilineCells = job.returnvalue.multilineCells;
+      status.joinedTables = job.returnvalue.joinedTables;
+      status.repeatedHeaders = job.returnvalue.repeatedHeaders;
+      status.typedCells = job.returnvalue.typedCells;
     }
     return json(status);
   } catch { return unavailable(); }
