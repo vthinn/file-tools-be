@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Conservative editable objects with source-image fallback, opt-in smart-v1."""
 from contextlib import closing
 import importlib.util
@@ -109,6 +110,7 @@ def convert_smart(source,target,layout):
   if not 1<=len(parsed.pages)<=15:raise ValueError('Chọn PDF từ 1 đến 15 trang cho chế độ chỉnh sửa.')
   if len(parsed.pages)!=len(raster):raise ValueError('Số trang PDF không nhất quán.')
   for index,page in enumerate(parsed.pages):
+   resource_checkpoint(page=index+1)
    with closing(raster[index]) as rendered:
     pw,ph=rendered.get_size()
     if not all(math.isfinite(v) and 1<=v<=2400 for v in (pw,ph)):raise ValueError('Khổ trang PDF không phù hợp.')
@@ -120,6 +122,7 @@ def convert_smart(source,target,layout):
     def picture(bounds):
      nonlocal budget
      factor=min(160/72,2200/max(pw,ph))
+     resource_checkpoint(pixels=math.ceil(pw*factor)*math.ceil(ph*factor))
      with closing(rendered.render(scale=factor)) as bitmap:
       with bitmap.to_pil() as image,io.BytesIO() as data:
        crop=image.crop((max(0,math.floor(bounds[0]*factor)),max(0,math.floor(bounds[1]*factor)),min(image.width,math.ceil(bounds[2]*factor)),min(image.height,math.ceil(bounds[3]*factor))))
@@ -136,6 +139,7 @@ def convert_smart(source,target,layout):
     for t in page.find_tables():
      try:
       values,spans=_structure.native_grid(page,t.cells)
+      resource_checkpoint(cells=len(values)*len(values[0]))
       strokes=[o for o in page.lines+page.rects if o.get('stroke',True) and t.bbox[0]<=o['x0'] and t.bbox[1]<=o['top'] and t.bbox[2]>=o['x1'] and t.bbox[3]>=o['bottom']]
       widths={o.get('linewidth',1) for o in strokes}
       if widths=={0}:
@@ -229,5 +233,7 @@ def convert_smart(source,target,layout):
     counts['editableShapes']+=vectors
     counts['editableSlides']+=int(editable)
     page.close()
+ resource_checkpoint()
  deck.save(target)
+ resource_checkpoint()
  return dict(slides=len(deck.slides),**counts)

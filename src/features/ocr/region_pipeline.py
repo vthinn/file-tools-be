@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Conservative region OCR: append invisible Unicode text, never paint pixels."""
 from contextlib import closing
 import csv
@@ -125,11 +126,13 @@ def fuse(source, pdf, index, observation, out, language, run, _canonical=False, 
     unresolved = False
     with pdfium.PdfDocument(source) as rendered, closing(rendered[index]) as render_page:
         scale = min(300/72, 4200/max(observation.width, observation.height))
+        resource_checkpoint(pixels=math.ceil(observation.width*scale)*math.ceil(observation.height*scale))
         with closing(render_page.render(scale=scale)) as bitmap:
             image = bitmap.to_pil().convert('RGB')
         try:
             sx, sy = image.width/observation.width, image.height/observation.height
             for ordinal, region in enumerate(candidates):
+                resource_checkpoint(cells=1)
                 x0, y0, x1, y1 = region.bbox
                 bounds = (max(0, math.floor(x0*sx)), max(0, math.floor(y0*sy)),
                           min(image.width, math.ceil(x1*sx)), min(image.height, math.ceil(y1*sy)))
@@ -217,6 +220,8 @@ def fuse(source, pdf, index, observation, out, language, run, _canonical=False, 
         check_pdf.save(check_path)
     with pdfium.PdfDocument(_visual_source or source) as before, pdfium.PdfDocument(check_path) as after:
         with closing(before[index]) as a, closing(after[0]) as b:
+            aw,ah=a.get_size();bw,bh=b.get_size()
+            resource_checkpoint(pixels=math.ceil(aw)*math.ceil(ah)+math.ceil(bw)*math.ceil(bh))
             with closing(a.render(scale=1)) as aa, closing(b.render(scale=1)) as bb:
                 with aa.to_pil() as im_a, bb.to_pil() as im_b:
                     if im_a.size != im_b.size or im_a.convert('RGB').tobytes() != im_b.convert('RGB').tobytes():

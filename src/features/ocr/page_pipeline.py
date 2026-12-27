@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Versioned, page-level OCR. Source files are never written in place."""
 from contextlib import closing
 import csv
@@ -34,7 +35,8 @@ def useful(text):
 def validate(pdf):
     if not 1 <= len(pdf.pages) <= 15:
         raise ValueError('Chọn PDF từ 1 đến 15 trang.')
-    for page in pdf.pages:
+    for page_index,page in enumerate(pdf.pages,1):
+        resource_checkpoint(page=page_index)
         bounds = list(map(float, page.mediabox))
         unit = float(page.obj.get('/UserUnit', 1))
         sides = [bounds[2]-bounds[0], bounds[3]-bounds[1]]
@@ -43,6 +45,9 @@ def validate(pdf):
 
 
 def ocr_candidate(source, output, language, psm):
+    with pikepdf.open(source) as cost_pdf:
+        for cost_page in cost_pdf.pages:
+            box=list(map(float,cost_page.mediabox));unit=float(cost_page.obj.get('/UserUnit',1));resource_checkpoint(pixels=math.ceil((box[2]-box[0])*unit*300/72)*math.ceil((box[3]-box[1])*unit*300/72))
     run('ocrmypdf', '--jobs', '1', '--force-ocr', '--output-type', 'pdf', '--optimize', '0',
         '--rotate-pages', '--deskew', '--oversample', '300', '--skip-big', '25',
         '--tesseract-timeout', '45', '--tesseract-pagesegmode', str(psm),
@@ -56,6 +61,7 @@ def image_text(source, out, language):
     with Image.open(source, formats=['JPEG', 'PNG']) as raw:
         if raw.width*raw.height > Image.MAX_IMAGE_PIXELS or getattr(raw, 'n_frames', 1) != 1:
             raise ValueError('Ảnh phải có một khung hình và tối đa 16 MP.')
+        resource_checkpoint(page=1,pixels=raw.width*raw.height)
         prepared = ImageOps.exif_transpose(raw).convert('RGBA')
         white = Image.new('RGB', prepared.size, 'white')
         white.paste(prepared, mask=prepared.getchannel('A'))
@@ -113,6 +119,7 @@ def process(source, directory, kind, language, region_mode=False):
             analysis = analyze_pdf(source, enabled=True, config=AnalysisConfig(max_pages=15, max_page_side=1000))
             recognized = list(original)
             for index, observation in enumerate(analysis.pages):
+                resource_checkpoint(page=index+1)
                 number = index+1
                 if not observation.needs_ocr:
                     if useful(original[index]):
@@ -168,9 +175,12 @@ def process(source, directory, kind, language, region_mode=False):
                     review.append(number)
                     if observation.quality.suspect:
                         recognized[index] = ''
+            resource_checkpoint()
             pdf.save(out / 'out.pdf')
+            resource_checkpoint()
         if len(pages(out / 'out.pdf')) != len(recognized):
             raise ValueError('Số trang đầu ra không hợp lệ.')
+    resource_checkpoint()
     empty = [i for i, text in enumerate(recognized, 1) if not text.strip()]
     if len(empty) == len(recognized):
         raise ValueError('Không tìm thấy chữ rõ. Hãy thử tệp sắc nét hơn.')

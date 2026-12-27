@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Editable native flow with conservative image fallback for uncertain regions."""
 import io
 import re
@@ -40,6 +41,7 @@ def convert_smart(source, target):
             raise ValueError('Chọn PDF từ 1 đến 15 trang.')
         count=len(pdf.pages)
         for index, original in enumerate(pdf.pages):
+            resource_checkpoint(page=index+1)
             number=index+1
             if index: doc.add_page_break()
             crop=original.cropbox or original.bbox
@@ -101,6 +103,7 @@ def convert_smart(source, target):
                     last_body=None
                     for _,_,kind,value in ordered(tables+image_blocks+split,page.width):
                         if kind=='table':
+                            resource_checkpoint(cells=len(value)*len(value[0]))
                             last_body=None
                             table=doc.add_table(rows=len(value),cols=len(value[0]),style='Table Grid')
                             for r,row in enumerate(value):
@@ -137,5 +140,7 @@ def convert_smart(source, target):
                                 last_body=(paragraph,left,bottom)
             original.close()
     if len(empty)==count:raise ValueError('Không tìm thấy chữ rõ trên bản scan.')
+    resource_checkpoint()
     doc.save(target)
+    resource_checkpoint()
     return {'pages':count,'scanPages':scans,'emptyPages':empty,'fallbackPages':fallback,'reviewPages':review}

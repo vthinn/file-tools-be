@@ -1,11 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { newResourcePolicy } from '../../../features/job-runtime/pdf-resources';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { json, unavailable } from '../../../features/job-runtime/http';
 import { jobId, jobRedis, jobState } from '../../../features/job-runtime/queue';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../../../features/job-runtime/quota';
 import { ownsJob, verifiedSession } from '../../../features/job-runtime/session';
 import { publishUpload } from '../../../features/job-runtime/storage';
-import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
+import { readStagedUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
 import { MAX_OCR_BYTES } from '../../../features/ocr/contract';
 import type { OcrStatus } from '../../../features/ocr/contract';
 import { cancelKey, OCR_DIR, ocrCancelled, ocrQueue } from '../../../features/ocr/jobs';
@@ -21,7 +22,9 @@ export async function POST(request: Request) {
   if (!id || !request.body || (kind !== 'image' && kind !== 'pdf') || (language !== 'vie' && language !== 'vie+eng')) {
     return json({ error: 'Tệp hoặc tùy chọn OCR không hợp lệ.' }, 400);
   }
-  if (Number(request.headers.get('content-length')) > MAX_OCR_BYTES) return json({ error: 'Tệp vượt quá 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
+  const resourcePolicy = newResourcePolicy('ocr');
+  const maxBytes = resourcePolicy?.maxBytes ?? MAX_OCR_BYTES;
+  if (Number(request.headers.get('content-length')) > maxBytes) return json({ error: `Tệp vượt quá ${maxBytes / 1_000_000} MB.`, errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: maxBytes / 1_000_000 } }, 413);
 
   let reserved = false;
   let stage: string | undefined;
@@ -40,24 +43,23 @@ export async function POST(request: Request) {
     const quota = await reserveUpload(session, member);
     if (quota !== 0) return quotaResponse(quota);
     reserved = true;
-    const input = await readUpload(request.body, uploadSignal(request), MAX_OCR_BYTES);
-    const signature = input.subarray(0, 8).toString('hex');
-    if (kind === 'pdf' ? !signature.startsWith('255044462d') :
-      !signature.startsWith('ffd8ff') && signature !== '89504e470d0a1a0a') {
-      return json({ error: 'Định dạng tệp không hợp lệ. Chọn JPG, PNG hoặc PDF.', errorCode: 'INVALID_OCR_FILE' }, 422);
-    }
     const dir = join(OCR_DIR, id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     stage = await mkdtemp(join(dir, 'upload-'));
     const path = join(stage, 'source');
-    await writeFile(path, input, { flag: 'wx', mode: 0o600 });
+    const input = await readStagedUpload(request.body, uploadSignal(request), maxBytes, path, !!resourcePolicy);
+    const signature = input.signature.toString('hex');
+    if (kind === 'pdf' ? !signature.startsWith('255044462d') :
+      !signature.startsWith('ffd8ff') && signature !== '89504e470d0a1a0a') {
+      return json({ error: 'Định dạng tệp không hợp lệ. Chọn JPG, PNG hoặc PDF.', errorCode: 'INVALID_OCR_FILE' }, 422);
+    }
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
     const processingVersion = processingVersionForNewJob(process.env.OCR_PAGE_ROUTING_ENABLED, process.env.OCR_REGION_ROUTING_ENABLED);
-    await queue.add(kind, { kind, language, expiresAt, session, ...(processingVersion ? { processingVersion } : {}) }, { jobId: id, attempts: 1 });
+    await queue.add(kind, { kind, language, expiresAt, session, ...(resourcePolicy ? { resourcePolicy } : {}), ...(processingVersion ? { processingVersion } : {}) }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'Tệp vượt quá 20 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 20 } }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: `Tệp vượt quá ${maxBytes / 1_000_000} MB.`, errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: maxBytes / 1_000_000 } }, 413);
     return unavailable();
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});

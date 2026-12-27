@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Conservative native-table export. No OCR or type coercion is performed."""
 import re
 import math
@@ -62,6 +63,7 @@ def convert_smart(source,target,page_range,structured=False):
     tables=skipped=cells=characters=unruled=merged=multiline=0
     with pdfplumber.open(source,unicode_norm='NFC') as pdf:
         for number in select_pages(page_range,len(pdf.pages)):
+            resource_checkpoint(page=number)
             page=pdf.pages[number-1]
             try:
                 candidates=[];excluded=[]
@@ -93,6 +95,7 @@ def convert_smart(source,target,page_range,structured=False):
                 for ordinal,(_,rows,is_borderless,spans) in enumerate(sorted(candidates,key=lambda c:(c[0][1],c[0][0])),1):
                     if not any(str(v or '').strip() for row in rows for v in row):skipped+=1;continue
                     size=len(rows)*len(rows[0])
+                    resource_checkpoint(cells=size)
                     characters+=sum(len(v or '') for row in rows for v in row)
                     if tables>=MAX_TABLES or cells+size>MAX_CELLS or characters>3_000_000:
                         raise ValueError('Quá nhiều bảng hoặc ô. Hãy chọn phạm vi trang nhỏ hơn.')
@@ -107,5 +110,7 @@ def convert_smart(source,target,page_range,structured=False):
             finally:page.close()
     if not tables:
         raise ValueError('Không tìm thấy bảng có cấu trúc đủ tin cậy. Hãy chọn phạm vi khác hoặc dùng OCR bảng scan.' if structured else 'Không tìm thấy bảng đủ tin cậy. Bản scan cần dùng chế độ OCR bảng scan; bảng gộp hoặc bố cục phức tạp chưa được tự động xuất.')
+    resource_checkpoint()
     book.save(target)
+    resource_checkpoint()
     return {'tables':tables,'skipped':skipped,'borderlessTables':unruled, **({'mergedCells':merged,'multilineCells':multiline} if structured else {})}

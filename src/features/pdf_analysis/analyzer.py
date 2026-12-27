@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Reusable page observations with opt-in document entry point."""
 from contextlib import ExitStack, closing
 import math
@@ -14,6 +15,7 @@ from .text_quality import assess_text
 
 def analyze_page(page, renderer=None, config=None, deadline=None):
     """Reuse an open pdfplumber page. renderer() returns an owned visible-page PIL image."""
+    resource_checkpoint()
     config = config or AnalysisConfig()
     def check_time():
         if deadline is not None and monotonic() >= deadline:
@@ -133,6 +135,7 @@ def analyze_pdf(path, *, enabled=None, pages=None, config=None):
         enabled = os.environ.get('PDF_ANALYSIS_ENABLED') == '1'
     if not enabled:
         return None
+    resource_checkpoint()
     config = config or AnalysisConfig()
     deadline = monotonic()+config.max_seconds
     import pdfplumber
@@ -146,6 +149,7 @@ def analyze_pdf(path, *, enabled=None, pages=None, config=None):
         rendered = None
         results = []
         for number in numbers:
+            resource_checkpoint(page=number)
             page = document.pages[number-1]
             def render():
                 nonlocal rendered
@@ -156,6 +160,7 @@ def analyze_pdf(path, *, enabled=None, pages=None, config=None):
                 try:
                     w, h = raster_page.get_size()
                     scale = min(1.5, config.probe_long_edge/max(w, h), math.sqrt(config.max_probe_pixels/(w*h)))
+                    resource_checkpoint(pixels=math.ceil(w*scale)*math.ceil(h*scale))
                     with closing(raster_page.render(scale=scale)) as bitmap:
                         return bitmap.to_pil().convert('RGB')
                 finally:

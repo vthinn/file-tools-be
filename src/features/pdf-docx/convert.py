@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 import io
 import json
 import math
@@ -29,6 +30,7 @@ def render(page, long_edge):
     w, h = page.get_size()
     if not all(math.isfinite(side) and 1 <= side <= 2400 for side in (w, h)):
         raise ValueError("Khổ trang PDF vượt giới hạn chuyển đổi.")
+    resource_checkpoint(pixels=math.ceil(w*min(4,long_edge/max(w,h)))*math.ceil(h*min(4,long_edge/max(w,h))))
     with closing(page.render(scale=min(4, long_edge / max(w, h)))) as bitmap:
         with bitmap.to_pil() as image:
             return image.convert("RGB")
@@ -102,6 +104,7 @@ def add_native(document, page, rendered, pixels_left):
             flush()
             last_bottom = None
             if kind == "table":
+                resource_checkpoint(cells=len(value)*max(map(len,value)))
                 table = document.add_table(rows=len(value), cols=max(map(len, value)), style="Table Grid")
                 for r, row in enumerate(value):
                     for c, cell in enumerate(row):
@@ -140,6 +143,7 @@ def convert(source, target):
         if not 1 <= count <= 15:
             raise ValueError("Chọn PDF từ 1 đến 15 trang.")
         for index, page in enumerate(original.pages):
+            resource_checkpoint(page=index+1)
             if index:
                 document.add_page_break()
             with closing(rendered[index]) as bitmap_page:
@@ -152,7 +156,9 @@ def convert(source, target):
             page.close()
     if len(empty_pages) == count:
         raise ValueError("Không tìm thấy chữ rõ trên bản scan.")
+    resource_checkpoint()
     document.save(target)
+    resource_checkpoint()
     return {"pages": count, "scanPages": scan_pages, "emptyPages": empty_pages}
 
 

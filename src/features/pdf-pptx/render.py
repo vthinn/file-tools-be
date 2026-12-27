@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 from contextlib import closing
 import io
 import json
@@ -21,11 +22,13 @@ def convert(source, target, layout):
         if not 1 <= count <= 30:
             raise ValueError("Chọn PDF từ 1 đến 30 trang.")
         for index in range(count):
+            resource_checkpoint(page=index+1)
             with closing(document[index]) as page:
                 page_width, page_height = page.get_size()
                 if not all(math.isfinite(side) and side > 0 for side in (page_width, page_height)):
                     raise ValueError("Kích thước trang PDF không hợp lệ.")
                 scale = min(160 / 72, 2200 / max(page_width, page_height))
+                resource_checkpoint(pixels=math.ceil(page_width*scale)*math.ceil(page_height*scale))
                 with closing(page.render(scale=scale)) as bitmap:
                     with bitmap.to_pil() as image, io.BytesIO() as data:
                         image.convert("RGB").save(data, format="PNG")
@@ -39,7 +42,9 @@ def convert(source, target, layout):
                         slide = deck.slides.add_slide(deck.slide_layouts[6])
                         data.seek(0)
                         slide.shapes.add_picture(data, (width-w)//2, (height-h)//2, width=w, height=h)
+        resource_checkpoint()
         deck.save(target)
+        resource_checkpoint()
         return count
 
 

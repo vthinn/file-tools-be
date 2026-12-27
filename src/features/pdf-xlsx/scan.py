@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 import csv
 import io
 import json
@@ -26,6 +27,7 @@ def render(page):
     width, height = page.get_size()
     if not all(math.isfinite(value) and 1 <= value <= 2400 for value in (width, height)):
         raise ValueError("Khổ trang không phù hợp cho OCR bảng.")
+    resource_checkpoint(pixels=math.ceil(width*min(300/72,3000/max(width,height)))*math.ceil(height*min(300/72,3000/max(width,height))))
     with closing(page.render(scale=min(300 / 72, 3000 / max(width, height)))) as bitmap:
         with bitmap.to_pil() as image:
             gray = np.array(image.convert("L"))
@@ -182,6 +184,7 @@ def convert(source, target, page_range, language="vie", version=None):
         if len(selected) > MAX_PAGES:
             raise ValueError("Chọn tối đa 6 trang scan mỗi lượt.")
         for number in selected:
+            resource_checkpoint(page=number)
             with closing(pdf[number-1]) as page:
                 gray = render(page)
             for ordinal, grid in enumerate(find_structured_grids(gray) if structured else find_grids(gray), 1):
@@ -190,6 +193,7 @@ def convert(source, target, page_range, language="vie", version=None):
                     continue
                 xs, ys, rectangles = grid if structured else (*grid, [(r,c,r+1,c+1) for r in range(len(grid[1])-1) for c in range(len(grid[0])-1)])
                 count = (len(xs)-1) * (len(ys)-1)
+                resource_checkpoint(cells=count)
                 cell_count += count
                 if cell_count > MAX_CELLS:
                     raise ValueError("Tối đa 120 ô mỗi lượt OCR. Hãy chọn ít trang hơn.")
@@ -227,7 +231,9 @@ def convert(source, target, page_range, language="vie", version=None):
                 tables += 1
     if not tables:
         raise ValueError("Không nhận dạng được bảng có đường kẻ rõ. Hãy thử bản scan rõ hơn hoặc dùng OCR sang TXT.")
+    resource_checkpoint()
     book.save(target)
+    resource_checkpoint()
     return {"tables": tables, "skipped": skipped, "review": checked, **({"borderlessTables":0,"mergedCells":merged,"multilineCells":multiline} if structured else {})}
 
 

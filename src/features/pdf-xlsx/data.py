@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Conservative continuation and Vietnamese column typing, opt-in data-v1 only."""
 from dataclasses import dataclass,field
 from decimal import Decimal,InvalidOperation
@@ -168,7 +169,9 @@ def export_tables(tables,target,skipped=0,scan=False):
         for r1,c1,r2,c2 in t.spans:sheet.merge_cells(start_row=r1,start_column=c1,end_row=r2,end_column=c2)
         merged+=len(t.spans);multiline+=sum('\n' in v for row in t.rows for v in row)
         index.append([t.name,', '.join(map(str,t.pages)),t.ordinal,len(t.rows),len(t.rows[0])])
+    resource_checkpoint()
     book.save(target)
+    resource_checkpoint()
     return dict(tables=len(groups),skipped=skipped,borderlessTables=sum(t.borderless for t in groups),mergedCells=merged,multilineCells=multiline,joinedTables=joined,repeatedHeaders=removed,typedCells=typed,**({'review':checked} if scan else {}))
 
 
@@ -192,6 +195,7 @@ def convert_native(source,target,page_range):
     tables=[];skipped=cells=characters=0
     with pdfplumber.open(source,unicode_norm='NFC') as pdf:
         for number in select_pages(page_range,len(pdf.pages)):
+            resource_checkpoint(page=number)
             page=pdf.pages[number-1]
             try:
                 if not all(math.isfinite(v) for v in page.bbox) or page.width<=0 or page.height<=0:raise ValueError('Khổ trang PDF không hợp lệ.')
@@ -211,6 +215,7 @@ def convert_native(source,target,page_range):
                     edges=starts+[box[2]] if len(starts)==len(rows[0]) else []
                     candidates.append((box,rows,[],edges,True))
                 for ordinal,(box,rows,spans,edges,unruled) in enumerate(sorted(candidates,key=lambda x:(x[0][1],x[0][0])),1):
+                    resource_checkpoint(cells=len(rows)*len(rows[0]))
                     cells+=len(rows)*len(rows[0]);characters+=sum(len(v or '') for row in rows for v in row)
                     if len(tables)>=MAX_TABLES or cells>MAX_CELLS or characters>3_000_000:raise ValueError('Quá nhiều bảng hoặc ô. Hãy chọn phạm vi trang nhỏ hơn.')
                     above=page.filter(lambda obj:obj.get('object_type')=='char' and obj['bottom']<box[1]-.1).extract_text()
@@ -228,9 +233,11 @@ def convert_scan(source,target,page_range,language):
         selected=select_pages(page_range,len(pdf))
         if len(selected)>scan.MAX_PAGES:raise ValueError('Chọn tối đa 6 trang scan mỗi lượt.')
         for number in selected:
+            resource_checkpoint(page=number)
             with closing(pdf[number-1]) as page:gray=scan.render(page)
             for ordinal,grid in enumerate(scan.find_structured_grids(gray),1):
                 if grid is None:skipped+=1;continue
+                resource_checkpoint(cells=(len(grid[0])-1)*(len(grid[1])-1))
                 xs,ys,rectangles=grid;cells+=(len(xs)-1)*(len(ys)-1)
                 if cells>scan.MAX_CELLS:raise ValueError('Tối đa 120 ô mỗi lượt OCR. Hãy chọn ít trang hơn.')
                 rows=[['']*(len(xs)-1) for _ in range(len(ys)-1)];spans=[];conf={}

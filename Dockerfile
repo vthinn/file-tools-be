@@ -42,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
 COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
 RUN python3 -m venv --system-site-packages /opt/pdf-analysis && /opt/pdf-analysis/bin/pip install --no-cache-dir -r /tmp/pdf-analysis-requirements.txt
 COPY tsconfig.json ./
+COPY src/features/pdf_resource_budget.py ./src/features/pdf_resource_budget.py
 COPY src/features/ocr ./src/features/ocr
 COPY src/features/pdf_analysis ./src/features/pdf_analysis
 COPY src/features/job-runtime ./src/features/job-runtime
@@ -53,8 +54,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-venv fo
 COPY src/features/pdf-pptx/requirements.txt /tmp/pptx-requirements.txt
 RUN python3 -m venv /opt/pptx && /opt/pptx/bin/pip install --no-cache-dir -r /tmp/pptx-requirements.txt
 COPY tsconfig.json ./
+COPY src/features/pdf_resource_budget.py ./src/features/pdf_resource_budget.py
 COPY src/features/pdf-pptx ./src/features/pdf-pptx
 COPY src/features/job-runtime ./src/features/job-runtime
+ENV PYTHONPATH=/app/src/features
 USER node
 CMD ["node", "--import", "tsx", "src/features/pdf-pptx/worker.ts"]
 
@@ -78,6 +81,7 @@ COPY src/features/pdf-xlsx/requirements.txt /tmp/xlsx-requirements.txt
 COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
 RUN python3 -m venv /opt/xlsx && /opt/xlsx/bin/pip install --no-cache-dir -r /tmp/xlsx-requirements.txt -r /tmp/pdf-analysis-requirements.txt
 COPY tsconfig.json ./
+COPY src/features/pdf_resource_budget.py ./src/features/pdf_resource_budget.py
 COPY src/features/pdf-xlsx ./src/features/pdf-xlsx
 COPY src/features/pdf_analysis ./src/features/pdf_analysis
 COPY src/features/job-runtime ./src/features/job-runtime

@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 import json
 from pathlib import Path
 import subprocess
@@ -31,6 +32,7 @@ try:
         with Image.open(source, formats=["JPEG", "PNG"]) as image:
             if image.width * image.height > Image.MAX_IMAGE_PIXELS or getattr(image, "n_frames", 1) != 1:
                 raise ValueError("Ảnh phải có một khung hình và tối đa 16 MP.")
+            resource_checkpoint(page=1,pixels=image.width*image.height)
             prepared = ImageOps.exif_transpose(image).convert("RGBA")
             white = Image.new("RGB", prepared.size, "white")
             white.paste(prepared, mask=prepared.getchannel("A"))
@@ -43,9 +45,12 @@ try:
             count = len(pdf.pages)
             if not 1 <= count <= 15:
                 raise ValueError("Chọn PDF từ 1 đến 15 trang.")
-            for page in pdf.pages:
+            for page_index,page in enumerate(pdf.pages,1):
+                resource_checkpoint(page=page_index)
                 x0, y0, x1, y1 = map(float, page.mediabox)
-                side = max(x1 - x0, y1 - y0) * float(page.obj.get("/UserUnit", 1))
+                unit=float(page.obj.get("/UserUnit",1))
+                resource_checkpoint(pixels=__import__("math").ceil((x1-x0)*unit*300/72)*__import__("math").ceil((y1-y0)*unit*300/72))
+                side = max(x1 - x0, y1 - y0) * unit
                 if not 0 < side <= 1000:
                     raise ValueError("Khổ trang PDF vượt giới hạn OCR.")
         original = pages(source)
@@ -57,11 +62,13 @@ try:
         if len(recognized) != count:
             raise ValueError("Số trang đầu ra không hợp lệ.")
 
+    resource_checkpoint()
     empty = [i for i, text in enumerate(recognized, 1) if not text.strip()]
     if len(empty) == len(recognized):
         raise ValueError("Không tìm thấy chữ rõ. Hãy thử tệp sắc nét hơn.")
     (out / "out.txt").write_text(unicodedata.normalize("NFC", "\n\n".join(text.strip() for text in recognized)) + "\n",
                                 encoding="utf-8")
+    resource_checkpoint()
     print(json.dumps({"textPages": existing, "emptyPages": empty}))
 except Image.DecompressionBombError:
     print(json.dumps({"error": "Ảnh vượt giới hạn 16 MP."}))

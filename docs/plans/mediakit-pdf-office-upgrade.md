@@ -1,8 +1,8 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · G6 đã kiểm chứng local, cờ mặc định tắt** · 26/12/2026
+**Trạng thái · G7 đã kiểm chứng tài nguyên local, cờ mặc định tắt; cổng chất lượng G8 còn mở** · 27/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
-**Lần tiếp theo** · G7 chưa triển khai: đọc bằng chứng G2–G6 và giới hạn trước khi thử tải, điều chỉnh tài nguyên. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
+**Lần tiếp theo** · G8: xử lý bất ổn OCR nền đã ghi nhận, hoàn thiện hồi quy và bằng chứng VPS trước khi phát hành; giữ trần hiện tại. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
 
 ## Kết quả cần đạt
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Công việc theo giai đoạn
 
-G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6 đã kiểm chứng local. G7–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
+G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6 đã kiểm chứng local. G7 đã kiểm chứng tài nguyên local. G8 **chưa triển khai**, còn điểm OCR nền cần đóng trước phát hành. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
 
 | Mốc | Phụ thuộc | Đầu mối | Bàn giao và điều kiện chuyển tiếp |
 |---|---|---|---|
@@ -247,3 +247,8 @@ G5b `structured-v1` native và scan đã kiểm chứng local sau hai cờ `XLSX
 ## Bàn giao G6 · 26/12/2026
 
 Đã triển khai `smart-v1` sau cờ `PPTX_SMART_ENABLED` mặc định tắt, chỉ dành job chỉnh sửa mới khi công cụ chỉnh sửa đã bật. Giữ đường ảnh và job cũ; tái dựng textbox/bảng gộp/shape đơn giản khi đáng tin, bảo toàn vùng/trang phức tạp bằng ảnh nguồn, không OCR scan trong mốc này. Giữ đủ slide, ba tỷ lệ và giới hạn. 17 test Python và 2 Node, typecheck đạt; root Impress 52 anchor trên tệp tải cuối đạt sai lệch ngang ≤0,113 pt/dọc ≤0,689 pt. Xem [báo cáo G6](../benchmarks/pdf-quality-g6.md). Đã đạt 21 ca Chrome qua API/Redis/hai worker cuối, 21 tệp mở–sửa–lưu bằng LibreOffice và 53 trang render; bốn tổ hợp cờ cùng marker/rollback đã kiểm tra. Review độc lập không còn blocker. Người dùng đã cho phép commit FE/BE sau kiểm chứng. Chưa phát hành production hoặc triển khai G7/G8.
+
+
+## Bàn giao G7 · 27/12/2026
+
+Đã thêm snapshot `resource-v1` độc lập phiên bản chuyển đổi, streaming upload opt-in, preflight metadata và guard RAM/disk/deadline, checkpoint trang/ô/pixel và save cuối. Cờ `PDF_RESOURCE_LIMITS_ENABLED` mặc định tắt; chỉ cho phép hạ cấu hình, không tăng trần hiện tại hoặc thay concurrency/quota. Job cũ giữ hành vi và G5c giữ nối bảng qua checkpoint. 7 test Python G7 và 16 Node đạt; lượt hồi quy Python cuối đạt 114/115, một ca OCR không ổn định cũng tái hiện trên toàn bộ HEAD cũ. Không đổi ngưỡng; ghi là điểm G8/trước phát hành phải đóng. Typecheck/compile/diff-check đạt. Xem [báo cáo G7](../benchmarks/pdf-quality-g7.md). Đã đạt 16 job đồng thời/8 queue không OOM, 26 luồng Chrome, biên byte/abort, 5 guard Linux và 15 tình huống API fault/stop/TTL; review tài nguyên không có blocker riêng G7. Người dùng đã cho phép commit FE/BE sau kiểm chứng; chưa công bố mục tiêu 50 MB/50–100 trang/1.000 ô là mức sản phẩm đã đạt hoặc nghiệm thu VPS.
