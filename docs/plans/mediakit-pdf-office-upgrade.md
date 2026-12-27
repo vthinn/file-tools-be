@@ -1,8 +1,8 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · G5c đã kiểm chứng local, cờ mặc định tắt** · 26/12/2026
+**Trạng thái · G6 đã kiểm chứng local, cờ mặc định tắt** · 26/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
-**Lần tiếp theo** · G6 chưa triển khai: đọc báo cáo G5c và giới hạn trước khi nâng cấp PowerPoint. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
+**Lần tiếp theo** · G7 chưa triển khai: đọc bằng chứng G2–G6 và giới hạn trước khi thử tải, điều chỉnh tài nguyên. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
 
 ## Kết quả cần đạt
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Công việc theo giai đoạn
 
-G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
+G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6 đã kiểm chứng local. G7–G8 **chưa triển khai**. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
 
 | Mốc | Phụ thuộc | Đầu mối | Bàn giao và điều kiện chuyển tiếp |
 |---|---|---|---|
@@ -242,3 +242,8 @@ G5b `structured-v1` native và scan đã kiểm chứng local sau hai cờ `XLSX
 ## Bàn giao G5c · 26/12/2026
 
 Đã triển khai `data-v1` sau ba cờ XLSX mặc định tắt, giữ các marker cũ và giới hạn. Native và scan nối bảng chỉ khi cùng ngữ cảnh, có dấu tiếp nối rõ, lưới/tiêu đề/kiểu nhất quán; nếu thiếu bằng chứng giữ sheet riêng. Tiêu đề lặp được loại có kiểm tra vùng gộp; số, phần trăm và ngày Việt Nam chỉ ép kiểu theo toàn cột đáng tin, có chuỗi trước chuyển kiểu trong sheet Dữ liệu gốc và toàn bộ trang trong Nguồn. G0 cột hỗn hợp giữ chuỗi. Xem [báo cáo G5c](../benchmarks/pdf-quality-g5c.md). Đã đạt 30 test Python, 4 test Node, 11 ca Chrome G5c và 13 ca hồi quy G5a/G5b, 16 kiểm tra marker qua tám tổ hợp cờ, cùng 11 tệp mở–sửa–lưu qua LibreOffice Calc. Mã API/worker cuối khớp checkout và review độc lập không còn blocker. Người dùng đã cho phép commit FE/BE sau kiểm chứng; chưa phát hành production.
+
+
+## Bàn giao G6 · 26/12/2026
+
+Đã triển khai `smart-v1` sau cờ `PPTX_SMART_ENABLED` mặc định tắt, chỉ dành job chỉnh sửa mới khi công cụ chỉnh sửa đã bật. Giữ đường ảnh và job cũ; tái dựng textbox/bảng gộp/shape đơn giản khi đáng tin, bảo toàn vùng/trang phức tạp bằng ảnh nguồn, không OCR scan trong mốc này. Giữ đủ slide, ba tỷ lệ và giới hạn. 17 test Python và 2 Node, typecheck đạt; root Impress 52 anchor trên tệp tải cuối đạt sai lệch ngang ≤0,113 pt/dọc ≤0,689 pt. Xem [báo cáo G6](../benchmarks/pdf-quality-g6.md). Đã đạt 21 ca Chrome qua API/Redis/hai worker cuối, 21 tệp mở–sửa–lưu bằng LibreOffice và 53 trang render; bốn tổ hợp cờ cùng marker/rollback đã kiểm tra. Review độc lập không còn blocker. Người dùng đã cho phép commit FE/BE sau kiểm chứng. Chưa phát hành production hoặc triển khai G7/G8.

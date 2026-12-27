@@ -10,6 +10,8 @@ import { isPptxLayout, MAX_PPTX_SOURCE_BYTES } from '../../../features/pdf-pptx/
 import type { PptxStatus } from '../../../features/pdf-pptx/contract';
 import { EDITABLE_PPTX_DIR, editablePptxEnabled, editablePptxQueue, PPTX_DIR, pptxQueue } from '../../../features/pdf-pptx/jobs';
 
+import { pptxVersion } from '../../../features/pdf-pptx/processing';
+
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
@@ -53,7 +55,8 @@ export async function POST(request: Request) {
     await writeFile(path, input, { flag: 'wx', mode: 0o600 });
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    await queue.add('convert', { layout, expiresAt, session }, { jobId: id, attempts: 1 });
+    const processingVersion = pptxVersion(process.env.PPTX_SMART_ENABLED, editable);
+    await queue.add('convert', { layout, expiresAt, session, ...(processingVersion ? { processingVersion } : {}) }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
     if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
@@ -78,7 +81,14 @@ export async function GET(request: Request) {
     const status: PptxStatus = { state, expiresAt: job.data.expiresAt };
     if (state === 'failed') status.error = job.failedReason.startsWith('PPTX: ') ?
       job.failedReason.slice(6) : 'Không thể tạo PowerPoint từ PDF này.';
-    if (state === 'ready') status.slides = job.returnvalue.slides;
+    if (state === 'ready') {
+      status.slides = job.returnvalue.slides;
+      status.editableSlides = job.returnvalue.editableSlides;
+      status.fallbackPages = job.returnvalue.fallbackPages;
+      status.fallbackRegions = job.returnvalue.fallbackRegions;
+      status.editableTables = job.returnvalue.editableTables;
+      status.editableShapes = job.returnvalue.editableShapes;
+    }
     return json(status);
   } catch { return unavailable(); }
 }

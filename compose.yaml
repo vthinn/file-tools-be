@@ -272,6 +272,7 @@ services:
       XLSX_JOB_DIR: /data/xlsx
       DOCX_JOB_DIR: /data/docx
       DOCX_SMART_ENABLED: ${DOCX_SMART_ENABLED:-0}
+      PPTX_SMART_ENABLED: ${PPTX_SMART_ENABLED:-0}
       EDITABLE_PPTX_ENABLED: ${EDITABLE_PPTX_ENABLED:-0}
       EDITABLE_PPTX_JOB_DIR: /data/editable-pptx
       PPTX_JOB_DIR: /data/pptx

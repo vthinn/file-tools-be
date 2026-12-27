@@ -95,6 +95,7 @@ ENV XLSX_WORKER_MODE=scan
 
 FROM pptx-worker AS editable-pptx-worker
 USER root
+COPY src/features/pdf-xlsx/structure.py ./src/features/pdf-xlsx/structure.py
 COPY src/features/pdf_analysis/requirements.txt /tmp/pdf-analysis-requirements.txt
 RUN /opt/pptx/bin/pip install --no-cache-dir -r /tmp/pdf-analysis-requirements.txt \
     && install -d -m 0700 -o node -g node /data/editable-pptx
