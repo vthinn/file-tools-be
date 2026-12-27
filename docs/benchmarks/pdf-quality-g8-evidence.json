@@ -1,0 +1,200 @@
+{
+  "date": "2026-12-27",
+  "scope": "G8 local PDF/OCR acceptance; no production rollout",
+  "pythonSuites": [
+    {
+      "pattern": "pdf_analysis*_test.py",
+      "tests": 26,
+      "exit": 0
+    },
+    {
+      "pattern": "ocr*_test.py",
+      "tests": 34,
+      "exit": 0
+    },
+    {
+      "pattern": "pdf_xlsx_*test.py",
+      "tests": 30,
+      "exit": 0
+    },
+    {
+      "pattern": "pdf_docx_smart_test.py",
+      "tests": 4,
+      "exit": 0
+    },
+    {
+      "pattern": "pdf_pptx_smart_test.py",
+      "tests": 17,
+      "exit": 0
+    },
+    {
+      "pattern": "pdf_resource_budget_test.py",
+      "tests": 7,
+      "exit": 0
+    },
+    {
+      "pattern": "corpus_test.py",
+      "tests": 9,
+      "exit": 0
+    },
+    {
+      "pattern": "metrics_test.py",
+      "tests": 5,
+      "exit": 0
+    },
+    {
+      "pattern": "summarize_test.py",
+      "tests": 3,
+      "exit": 0
+    }
+  ],
+  "rootCauseBefore": [
+    {
+      "seed": 0,
+      "cer": 0.0
+    },
+    {
+      "seed": 1,
+      "cer": 0.09333333333333334
+    },
+    {
+      "seed": 2,
+      "cer": 0.09333333333333334
+    },
+    {
+      "seed": 3,
+      "cer": 0.0
+    }
+  ],
+  "ocrBrowser": [
+    {
+      "locale": "vi",
+      "source": "scan_clear.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 82
+    },
+    {
+      "locale": "vi",
+      "source": "mixed_pages.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 209
+    },
+    {
+      "locale": "vi",
+      "source": "mixed_region.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 155
+    },
+    {
+      "locale": "vi",
+      "source": "damaged_tounicode.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 100
+    },
+    {
+      "locale": "en",
+      "source": "scan_clear.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 82
+    },
+    {
+      "locale": "en",
+      "source": "mixed_pages.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 209
+    },
+    {
+      "locale": "en",
+      "source": "mixed_region.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 155
+    },
+    {
+      "locale": "en",
+      "source": "damaged_tounicode.pdf",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 100
+    },
+    {
+      "locale": "vi",
+      "source": "scan_clear.png",
+      "language": "vie",
+      "cer": 0,
+      "outputChars": 83
+    },
+    {
+      "locale": "en",
+      "source": "scan_clear.png",
+      "language": "vie+eng",
+      "cer": 0,
+      "outputChars": 83
+    }
+  ],
+  "officeRoundtrip": {
+    "pptx": 21,
+    "xlsx": 11,
+    "docx": 2,
+    "passed": 34,
+    "pptxRenderedPages": 53,
+    "placementAnchors": 52
+  },
+  "nodeBackendTests": 16,
+  "nodeFrontendResourceTests": 2,
+  "faults": {
+    "directGuardCases": 5,
+    "realApiCases": 15
+  },
+  "load": {
+    "jobCount": 16,
+    "peakActiveJobs": 8,
+    "p50Ms": 3051.780291,
+    "p95Ms": 29787.855916,
+    "queueMs": {
+      "p50": 1,
+      "p95": 14968
+    },
+    "runMs": {
+      "p50": 1469,
+      "p95": 16124
+    },
+    "sampledConcurrentAggregatePeak": 2451005440
+  },
+  "productionChangedFilesSha256": {
+    "src/features/ocr/engine.py": "37b282821302e1e822b75bdfa6162d6eeeecc7ca68155516d81b8238c830a715",
+    "src/features/ocr/bin/tesseract": "5ece6f6330ae9d5c7099c610a06b94a65fa1f3c271bf8cffb3fa84972f606c4b",
+    "src/features/ocr/page_pipeline.py": "a058a0f7619078394baf2698a4732acc31887d7634dfb1a228ee38376de61dc8",
+    "src/features/ocr/recognize.py": "c8020a202117706ca70286a9f9548bdc45ad90f4b9a7173c143244c5e24bc9ee"
+  },
+  "externalGates": [
+    "authorized real-document acceptance set",
+    "VPS-equivalent sustained load",
+    "Microsoft Office desktop verification"
+  ],
+  "browser": {
+    "coreCases": 58,
+    "compatibilityWordCases": 6,
+    "total": 64,
+    "coreBreakdown": {
+      "ocr": 10,
+      "word": 3,
+      "xlsxData": 11,
+      "pptx": 21,
+      "xlsxStructure": 8,
+      "xlsxSmart": 5
+    }
+  },
+  "apiRelease": {
+    "savedJobsAcrossRollback": 6,
+    "legacyCases": 6,
+    "securityScenarioGroups": 4
+  },
+  "readiness": "Local acceptance passed; external production gates remain"
+}

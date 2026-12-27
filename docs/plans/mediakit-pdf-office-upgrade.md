@@ -1,8 +1,8 @@
 # Kế hoạch nâng cấp PDF, OCR và Office của MediaKit
 
-**Trạng thái · G7 đã kiểm chứng tài nguyên local, cờ mặc định tắt; cổng chất lượng G8 còn mở** · 27/12/2026
+**Trạng thái · G8 đã sửa ca OCR nền và kiểm chứng local; cờ mặc định tắt, chưa phát hành** · 27/12/2026
 **Mốc đối chiếu** · `file-tools-backend` (BE) `d67663c` và `file-tools-frontend` (FE) `08a8b70`, cùng nhánh `feat/video-subtitles`. Đây là mốc khảo sát, chưa chọn nhánh triển khai.
-**Lần tiếp theo** · G8: xử lý bất ổn OCR nền đã ghi nhận, hoàn thiện hồi quy và bằng chứng VPS trước khi phát hành; giữ trần hiện tại. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
+**Lần tiếp theo** · Đọc báo cáo G8 và playbook phát hành; bổ sung tài liệu thật được phép dùng, cấu hình tương đương VPS và kiểm chứng Microsoft Office trước quyết định mở production. Giữ trần hiện tại. Hai repo dùng nhánh `feat/pdf-analysis-g1`; giữ nguyên 11 quyết định đã chốt và cờ mặc định tắt.
 
 ## Kết quả cần đạt
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Công việc theo giai đoạn
 
-G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6 đã kiểm chứng local. G7 đã kiểm chứng tài nguyên local. G8 **chưa triển khai**, còn điểm OCR nền cần đóng trước phát hành. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
+G0 đã triển khai bộ đo và baseline tổng hợp. G1 đã có thư viện dùng chung, đóng gói và đo QA, đã sửa dấu ảnh và đạt hồi quy tổng hợp. G2 đã nối analyzer vào OCR theo marker của job. G3 đã bổ sung hợp nhất vùng và lớp chữ vô hình, kiểm chứng local đạt, cả hai cờ mới mặc định tắt. G4, G5a và G5b đã triển khai và kiểm chứng local sau cờ mặc định tắt. G5c đã kiểm chứng local. G6 đã kiểm chứng local. G7 đã kiểm chứng tài nguyên local. G8 đã xử lý ca thứ tự ngôn ngữ OCR và hoàn thành ma trận local; các điều kiện tài liệu thật/VPS/Microsoft Office và quyền phát hành vẫn tách riêng. Mỗi mốc chỉ mở khi bằng chứng của mốc phụ thuộc đạt yêu cầu. Thứ tự 0–8 là thứ tự đánh giá và bật tính năng. Các bộ xuất có thể phát triển độc lập khi hợp đồng vùng ở G3 đã ổn định.
 
 | Mốc | Phụ thuộc | Đầu mối | Bàn giao và điều kiện chuyển tiếp |
 |---|---|---|---|
@@ -222,7 +222,7 @@ TEST_BASE_URL="$QA_URL" node --test tests/locale-workspace.mjs
 | 24/12/2026 · G1 | [Bộ phân tích và kết quả QA](../benchmarks/pdf-quality-g1.md) | 26 test G1 và 17 test G0 đạt. Dev TP4/FP0/FN0, holdout TP3/FP0/FN0. Năm môi trường analyzer khớp hash mã, sáu converter smoke đạt. Chưa bật vào job. |
 | 24/12/2026 · G2 | [OCR theo trang](../benchmarks/pdf-quality-g2.md) | 13 test pipeline/retry, 3 test version/metadata đạt. API/Redis/worker và Chrome thật đạt, hủy và TTL/dọn tệp đạt. Cờ mặc định tắt. |
 | 24/12/2026 · G3 | [OCR vùng và hợp nhất](../benchmarks/pdf-quality-g3.md) | 18 test G3, 13 G2, 26 G1, 17 G0, 5 Node và Chrome/API thật đạt. Lớp chữ vô hình, pixel guard và rollback, cờ mặc định tắt. |
-| G4–G8 | Chưa chạy | Chưa tăng giới hạn hoặc phát hành thay đổi production. |
+| G4–G8 · ghi nhận tại mốc G3 | Khi đó chưa chạy; xem các bàn giao phía dưới để biết trạng thái hiện tại | Chưa tăng giới hạn hoặc phát hành production. |
 
 Mỗi lần bàn giao bổ sung một hàng gồm mốc, phiên bản hai repo, cờ, tập mẫu, lệnh đã chạy, chênh lệch với bản cũ, giới hạn, người review và bước tiếp theo. Duyệt kế hoạch, duyệt triển khai, duyệt commit và quyền phát hành được ghi riêng.
 
@@ -252,3 +252,12 @@ G5b `structured-v1` native và scan đã kiểm chứng local sau hai cờ `XLSX
 ## Bàn giao G7 · 27/12/2026
 
 Đã thêm snapshot `resource-v1` độc lập phiên bản chuyển đổi, streaming upload opt-in, preflight metadata và guard RAM/disk/deadline, checkpoint trang/ô/pixel và save cuối. Cờ `PDF_RESOURCE_LIMITS_ENABLED` mặc định tắt; chỉ cho phép hạ cấu hình, không tăng trần hiện tại hoặc thay concurrency/quota. Job cũ giữ hành vi và G5c giữ nối bảng qua checkpoint. 7 test Python G7 và 16 Node đạt; lượt hồi quy Python cuối đạt 114/115, một ca OCR không ổn định cũng tái hiện trên toàn bộ HEAD cũ. Không đổi ngưỡng; ghi là điểm G8/trước phát hành phải đóng. Typecheck/compile/diff-check đạt. Xem [báo cáo G7](../benchmarks/pdf-quality-g7.md). Đã đạt 16 job đồng thời/8 queue không OOM, 26 luồng Chrome, biên byte/abort, 5 guard Linux và 15 tình huống API fault/stop/TTL; review tài nguyên không có blocker riêng G7. Người dùng đã cho phép commit FE/BE sau kiểm chứng; chưa công bố mục tiêu 50 MB/50–100 trang/1.000 ô là mức sản phẩm đã đạt hoặc nghiệm thu VPS.
+
+
+## Bàn giao G8 · 27/12/2026
+
+Đã xác định và sửa ca OCR nền G7: OCRmyPDF lưu ngôn ngữ trong set làm thứ tự `vie+eng`/`eng+vie` thay đổi theo hash seed. Launcher chỉ áp thứ tự yêu cầu tại Tesseract, không sửa chữ/đáp án/ngưỡng hoặc thay engine. Ba test mới gồm 12 lượt OCR ở seed cố định/random trên legacy/page/region đạt; vòng cuối 135/135 Python và 16 Node đạt. Giữ lịch sử G7 114/115 và đối chứng thất bại; bằng chứng G8 mới đóng đúng ca lỗi đã tái hiện, không xóa lịch sử.
+
+Word, Excel, hai chế độ PowerPoint, OCR, các marker job và `resource-v1` được kiểm chứng cùng API/Redis/worker cuối; 34 tệp Office mở–sửa–lưu qua LibreOffice giữ dữ liệu, 21 PPTX render đủ 53 trang/52 anchor. Tải đồng thời 16 job và 5 guard/15 fault API đạt; cờ và trần giữ nguyên. Ma trận cuối, tương thích và giới hạn xem [báo cáo G8](../benchmarks/pdf-quality-g8.md), [bằng chứng tổng hợp](../benchmarks/pdf-quality-g8-evidence.json) và [playbook phát hành](pdf-office-rollout.md).
+
+G8 là nghiệm thu local của phạm vi đã triển khai, chưa thay thế tập tài liệu thật mới/VPS/Microsoft Office hoặc cấp quyền phát hành. Người dùng đã cho phép commit FE/BE sau kiểm chứng; không push/deploy trong mốc này.

@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unicodedata
+from engine import run_command
 
 if len(sys.argv) == 6 and sys.argv[5] in ('page-v1', 'region-v1'):
     from page_pipeline import main
@@ -19,7 +20,7 @@ Image.MAX_IMAGE_PIXELS = 16_000_000
 
 
 def run(*arguments):
-    return subprocess.run(arguments, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    return run_command(*arguments)
 
 
 def pages(path):

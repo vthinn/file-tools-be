@@ -14,13 +14,13 @@ from PIL import Image, ImageFilter, ImageOps
 from pdf_analysis import analyze_pdf
 from pdf_analysis.config import AnalysisConfig
 from pdf_analysis.text_quality import assess_text
+from engine import run_command
 
 
 def run(*arguments):
     # Children remain in the worker's process group. Its deadline/TTL kills
     # the entire tree, unlike subprocess.run(timeout) which kills one PID.
-    return subprocess.run(arguments, check=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL).stdout
+    return run_command(*arguments)
 
 
 def pages(path):
