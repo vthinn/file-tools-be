@@ -9,6 +9,8 @@ import pdfplumber
 import pypdfium2 as pdfium
 from docx import Document
 from docx.shared import Inches
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from convert import clean, render, scan_text, intersects_midpoint
 from pdf_analysis import analyze_page
 
@@ -30,6 +32,51 @@ def ordered(blocks, width):
         if all(b[2] == 'line' and (b[3]['x1'] <= pivot or b[1] >= pivot) for b in body):
             return sorted(top)+sorted([b for b in body if b[3]['x1'] <= pivot])+sorted([b for b in body if b[1] >= pivot])+sorted(footer)
     return sorted(blocks, key=lambda b:(b[0],b[1]))
+
+
+def unrepresented_vectors(page):
+    # Table rules are rebuilt with their cells. Other paths may be signatures,
+    # stamps or diagrams and need their source appearance preserved.
+    tables = [table.bbox for table in page.find_tables()]
+    if page.curves:
+        return True
+    for shape in page.lines + page.rects:
+        if shape.get('fill') or (shape['x0'] != shape['x1'] and
+                                 shape['top'] != shape['bottom'] and shape['object_type'] == 'line'):
+            return True
+        box = (shape['x0'], shape['top'], shape['x1'], shape['bottom'])
+        if not any(a-1 <= box[0] and b-1 <= box[1] and box[2] <= c+1 and box[3] <= d+1
+                   for a, b, c, d in tables):
+            return True
+    return False
+
+
+def numbered_paragraph(document, text):
+    match = re.match(r'^\s*(\d+)([.)])\s+(.*)', text)
+    # Keep labels that Word's decimal numbering cannot represent exactly.
+    if match[1].startswith('0') or len(match[1]) > 10 or int(match[1]) > 2_147_483_647:
+        return document.add_paragraph(text, style='List Paragraph')
+    paragraph = document.add_paragraph(match[3], style='List Number')
+    numbering = document.part.numbering_part.element
+    abstract_id = 1 + max(int(value) for value in numbering.xpath('./w:abstractNum/@w:abstractNumId'))
+    abstract = OxmlElement('w:abstractNum')
+    abstract.set(qn('w:abstractNumId'), str(abstract_id))
+    identity = OxmlElement('w:nsid')
+    identity.set(qn('w:val'), f'{abstract_id:08X}')
+    abstract.append(identity)
+    level = OxmlElement('w:lvl')
+    level.set(qn('w:ilvl'), '0')
+    for tag, value in [('start', match[1]), ('numFmt', 'decimal'), ('lvlText', '%1'+match[2])]:
+        element = OxmlElement('w:'+tag)
+        element.set(qn('w:val'), value)
+        level.append(element)
+    abstract.append(level)
+    numbering.insert(0, abstract)
+    number = numbering.add_num(abstract_id)
+    number.add_lvlOverride(ilvl=0).add_startOverride(int(match[1]))
+    properties = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+    properties.get_or_add_ilvl().val = 0
+    properties.get_or_add_numId().val = number.numId
 
 
 def convert_smart(source, target):
@@ -60,7 +107,7 @@ def convert_smart(source, target):
                             image.save(data,format='PNG');budget-=data.tell()
                             if budget<0:raise ValueError('Image budget exceeded')
                             data.seek(0);doc.add_picture(data,width=Inches(6))
-                elif quality.suspect or page.rotation or any((im['x1']-im['x0'])*(im['bottom']-im['top']) > page.width*page.height*.8 for im in page.images):
+                elif quality.suspect or page.rotation or unrepresented_vectors(page) or any((im['x1']-im['x0'])*(im['bottom']-im['top']) > page.width*page.height*.8 for im in page.images):
                     fallback.append(number)
                     if quality.suspect: review.append(number)
                     with render(rendered,1800) as image, io.BytesIO() as data:
@@ -131,7 +178,7 @@ def convert_smart(source, target):
                                 doc.add_paragraph(re.sub(r'^\s*[•●\-]\s+','',text),style='List Bullet')
                             elif re.match(r'^\s*\d+[.)]\s+',text):
                                 last_body=None
-                                doc.add_paragraph(re.sub(r'^\s*\d+[.)]\s+','',text),style='List Number')
+                                numbered_paragraph(doc, text)
                             else:
                                 left=min(c['x0'] for c in value['chars']);top=min(c['top'] for c in value['chars']);bottom=max(c['bottom'] for c in value['chars'])
                                 if last_body and abs(left-last_body[1])<12 and 0<=top-last_body[2]<=size*.8:

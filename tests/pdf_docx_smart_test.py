@@ -11,6 +11,48 @@ from docx import Document
 
 
 class SmartTest(unittest.TestCase):
+    def test_vector_signature_is_preserved_as_source_fallback(self):
+        from reportlab.pdfgen.canvas import Canvas
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canvas = Canvas(str(root/'signature.pdf'), pagesize=(600, 800))
+            canvas.drawString(50, 700, 'Approved document with a handwritten signature below.')
+            path = canvas.beginPath()
+            path.moveTo(80, 550)
+            path.curveTo(100, 600, 120, 500, 170, 560)
+            canvas.drawPath(path)
+            canvas.showPage()
+            canvas.save()
+            result = convert_smart(root/'signature.pdf', root/'signature.docx')
+            doc = Document(root/'signature.docx')
+            self.assertEqual(result['fallbackPages'], [1])
+            self.assertGreater(len(doc.inline_shapes), 0)
+
+    def test_numbered_items_keep_source_start_and_punctuation(self):
+        from reportlab.pdfgen.canvas import Canvas
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canvas = Canvas(str(root/'numbered.pdf'), pagesize=(600, 800))
+            canvas.drawString(50, 700, '5. Source fifth item')
+            canvas.drawString(50, 675, '7) Source seventh item')
+            canvas.drawString(50, 650, '005) Zero-padded source label')
+            canvas.drawString(50, 625, '999999999999. Large source label')
+            canvas.showPage()
+            canvas.save()
+            convert_smart(root/'numbered.pdf', root/'numbered.docx')
+            doc = Document(root/'numbered.docx')
+            self.assertEqual(doc.paragraphs[2].text, '005) Zero-padded source label')
+            self.assertEqual(doc.paragraphs[3].text, '999999999999. Large source label')
+            for paragraph, start, marker in zip(doc.paragraphs, (5, 7), ('%1.', '%1)')):
+                num_id = paragraph._p.pPr.numPr.numId.val
+                num = doc.part.numbering_part.element.xpath(f'./w:num[@w:numId="{num_id}"]')[0]
+                self.assertEqual(num.xpath('./w:lvlOverride/w:startOverride/@w:val'), [str(start)])
+                abstract_id = num.xpath('./w:abstractNumId/@w:val')[0]
+                numbering = doc.part.numbering_part.element
+                prefix = f'./w:abstractNum[@w:abstractNumId="{abstract_id}"]/w:lvl/'
+                self.assertEqual(numbering.xpath(prefix+'w:start/@w:val'), [str(start)])
+                self.assertEqual(numbering.xpath(prefix+'w:lvlText/@w:val'), [marker])
+
     def test_wrapped_body_lines_form_one_editable_paragraph(self):
         from reportlab.pdfgen.canvas import Canvas
         with tempfile.TemporaryDirectory() as directory:
