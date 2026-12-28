@@ -1,0 +1,2031 @@
+{
+  "dev": {
+    "split": "dev",
+    "config": {
+      "max_pages": 100,
+      "max_images_per_page": 40,
+      "max_chars_per_page": 100000,
+      "max_page_side": 2400,
+      "probe_long_edge": 900,
+      "max_probe_pixels": 1000000,
+      "max_seconds": 30,
+      "min_useful_ratio": 0.25,
+      "max_replacement_ratio": 0.02,
+      "min_image_area": 0.005
+    },
+    "source_sha256": {
+      "analyzer.py": "a8ac7c1095797cc72b29e51f5b3072208b9acfb2593dbf283266a3a1dd28c372",
+      "models.py": "f0dce9a33ac36b1203651a029e0cdab6211d1e7f7840fd47438004f3624e38ec",
+      "layout.py": "e075bf84a67fbd03e0f8d2618db87b198779957d861ef598d87408c3ecf743cf",
+      "text_quality.py": "1012407851f7e5a9a2cd9d4394295691bf56ecbf1b347660bf93dda8084d3ee5",
+      "config.py": "123c0b45645b4d1e8ef62947afc3c5e71ec5eac813aa88f3d50c74516aaa9888",
+      "image_probe.py": "7a9ea73634e0de558748c8387d7faff3b9ced7d352ac2ad61b1857c22006226f",
+      "classifier.py": "4881b39a8d3532c57d4138e53790d74776bc7ca8b1ace13b51351a84a3e648ef",
+      "__main__.py": "feafa3e33c8f0b7da4432ea02f994f0c39aa12aeba345141d2e720c2ab9984f0",
+      "__init__.py": "9d529edf2cbb4cbc3a657fb74975b0a65a4cf88677cc3ba75b0cd69a46b42436",
+      "ocr_router.py": "1e982587cbe5602cd1939e4557ee38c6d03734d6c6e5e2179dd6b768e68c85ee"
+    },
+    "rows": [
+      {
+        "fixture": "ruled",
+        "sha256": "d3b8b8d127c4306f1c86a443e69a4d0093a4847ec4d27f409fa491860b539363",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.013839916000009111,
+        "samples_seconds": [
+          0.013839916000009111,
+          0.010836749999995732,
+          0.01533833400000617
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 128,
+                "useful_ratio": 0.953125,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.021471542833750017,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "borderless",
+        "sha256": "05313ba55aeb0d6103d44700abe0b495fc48c6d9dde99d882e5ee87890bc29ad",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.01553175000000806,
+        "samples_seconds": [
+          0.020517209000004755,
+          0.01553175000000806,
+          0.011876999999998361
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 126,
+                "useful_ratio": 0.9603174603174603,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.020167337440000016,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "columns_prose",
+        "sha256": "587dc3e0f870076c23f5297fbadc459eddd591898edb802c37e10aa1cac11c64",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.015384541999992507,
+        "samples_seconds": [
+          0.015295666000000097,
+          0.015404083999996487,
+          0.015384541999992507
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 105,
+                "useful_ratio": 0.9428571428571428,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.022021256769375025,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "scan_clear",
+        "sha256": "78e147c36033240de1736e0ee924fd27d4b63d046c0d2ae948a718887ff2f64f",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.3631670840000112,
+        "samples_seconds": [
+          0.35927066600000046,
+          0.37486945799999205,
+          0.3631670840000112
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "scan",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "image_only_text"
+              ],
+              "image_coverage": 1.0,
+              "text_coverage": 0.0,
+              "regions": [
+                {
+                  "bbox": [
+                    0.0,
+                    0.0,
+                    600.0,
+                    800.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "image_only_text"
+                  ],
+                  "evidence": {
+                    "native_characters": 0,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": 0,
+                      "f": 0
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 50,
+                    "text_components": 50,
+                    "text_rows": 3,
+                    "ink_fraction": 0.0067,
+                    "text_row_bands": [
+                      [
+                        0.055,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.11,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.13666666666666666,
+                        0.15333333333333332
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.08222222222222222,
+                        0.055,
+                        0.43333333333333335,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.11,
+                        0.4577777777777778,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.13666666666666666,
+                        0.33111111111111113,
+                        0.15333333333333332
+                      ]
+                    ],
+                    "text_run_component_fraction": 1.0,
+                    "text_run_aspect_score": 37.775,
+                    "width": 450,
+                    "height": 600,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "existing_ocr",
+        "sha256": "23a3122d904294c55f4b9d5996984f255fb683af57f82976727e8c2c38938224",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.3736859169999889,
+        "samples_seconds": [
+          0.3402430840000079,
+          0.3746874170000041,
+          0.3736859169999889
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 66,
+                "useful_ratio": 0.9696969696969697,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 1.0,
+              "text_coverage": 0.011035693499999994,
+              "regions": [
+                {
+                  "bbox": [
+                    0.0,
+                    0.0,
+                    600.0,
+                    800.0
+                  ],
+                  "kind": "covered_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": false,
+                  "reasons": [],
+                  "evidence": {
+                    "native_characters": 66,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": 0,
+                      "f": 0
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 51,
+                    "text_components": 51,
+                    "text_rows": 4,
+                    "ink_fraction": 0.006256,
+                    "text_row_bands": [
+                      [
+                        0.056666666666666664,
+                        0.07666666666666666
+                      ],
+                      [
+                        0.056666666666666664,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.11,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.13666666666666666,
+                        0.15333333333333332
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.08444444444444445,
+                        0.056666666666666664,
+                        0.36,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.08222222222222222,
+                        0.11,
+                        0.3888888888888889,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.13666666666666666,
+                        0.43333333333333335,
+                        0.15333333333333332
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.902,
+                    "text_run_aspect_score": 37.767,
+                    "width": 450,
+                    "height": 600,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "mixed_region",
+        "sha256": "b98f7e0117e040f114f8510a2a3981c3fa3d40a0415746901e290dd0d2e31f57",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.14084008399998993,
+        "samples_seconds": [
+          0.13044595899999933,
+          0.14084008399998993,
+          0.14730916599999944
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "mixed",
+              "quality": {
+                "characters": 28,
+                "useful_ratio": 0.9642857142857143,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "uncovered_text_image"
+              ],
+              "image_coverage": 0.12916666666666668,
+              "text_coverage": 0.008750486321875,
+              "regions": [
+                {
+                  "bbox": [
+                    50.0,
+                    170.0,
+                    550.0,
+                    294.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "uncovered_text_image"
+                  ],
+                  "evidence": {
+                    "native_characters": 0,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": -56,
+                      "f": -191
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 96,
+                    "text_components": 96,
+                    "text_rows": 6,
+                    "ink_fraction": 0.100152,
+                    "text_row_bands": [
+                      [
+                        0.06428571428571428,
+                        0.14285714285714285
+                      ],
+                      [
+                        0.32142857142857145,
+                        0.40714285714285714
+                      ],
+                      [
+                        0.34285714285714286,
+                        0.40714285714285714
+                      ],
+                      [
+                        0.5714285714285714,
+                        0.6428571428571429
+                      ],
+                      [
+                        0.5928571428571429,
+                        0.6571428571428571
+                      ],
+                      [
+                        0.8142857142857143,
+                        0.9071428571428571
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.012433392539964476,
+                        0.06428571428571428,
+                        0.10124333925399645,
+                        0.14285714285714285
+                      ],
+                      [
+                        0.27353463587921845,
+                        0.07142857142857142,
+                        0.37300177619893427,
+                        0.14285714285714285
+                      ],
+                      [
+                        0.6927175843694494,
+                        0.06428571428571428,
+                        0.7602131438721137,
+                        0.14285714285714285
+                      ],
+                      [
+                        0.012433392539964476,
+                        0.32142857142857145,
+                        0.06216696269982238,
+                        0.39285714285714285
+                      ],
+                      [
+                        0.27175843694493784,
+                        0.32142857142857145,
+                        0.43161634103019536,
+                        0.40714285714285714
+                      ],
+                      [
+                        0.6927175843694494,
+                        0.32857142857142857,
+                        0.8241563055062167,
+                        0.39285714285714285
+                      ],
+                      [
+                        0.28596802841918295,
+                        0.34285714285714286,
+                        0.369449378330373,
+                        0.40714285714285714
+                      ],
+                      [
+                        0.012433392539964476,
+                        0.5714285714285714,
+                        0.06216696269982238,
+                        0.6428571428571429
+                      ],
+                      [
+                        0.27175843694493784,
+                        0.5714285714285714,
+                        0.4404973357015986,
+                        0.6428571428571429
+                      ],
+                      [
+                        0.6927175843694494,
+                        0.5714285714285714,
+                        0.7744227353463587,
+                        0.6428571428571429
+                      ],
+                      [
+                        0.30017761989342806,
+                        0.5928571428571429,
+                        0.413854351687389,
+                        0.6571428571428571
+                      ],
+                      [
+                        0.012433392539964476,
+                        0.8214285714285714,
+                        0.06216696269982238,
+                        0.8928571428571429
+                      ],
+                      [
+                        0.27353463587921845,
+                        0.8142857142857143,
+                        0.4369449378330373,
+                        0.9071428571428571
+                      ],
+                      [
+                        0.6927175843694494,
+                        0.8214285714285714,
+                        0.7619893428063943,
+                        0.8928571428571429
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.927,
+                    "text_run_aspect_score": 75.132,
+                    "width": 563,
+                    "height": 140,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "illustration",
+        "sha256": "db129ac866b1e28beb8759441e3ef57275d81a9c8287e52afead178bb5564cee",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.0024042080000015176,
+        "samples_seconds": [
+          0.001823041999998054,
+          0.0029124170000045524,
+          0.0024042080000015176
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "image",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.0,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "types",
+        "sha256": "690dfa97343f32bf79a87b0c3113af35164ff65cb0906b9ad011d97948b9a39c",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.013224792000002594,
+        "samples_seconds": [
+          0.013224792000002594,
+          0.013598374999986618,
+          0.011490749999993
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 135,
+                "useful_ratio": 0.9185185185185185,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.022887398869166707,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "cropbox",
+        "sha256": "7b5fb445fe423569598161447ac862b24d99e253994748bffb6d207e3b333ccb",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.007273541999992972,
+        "samples_seconds": [
+          0.006982292000003554,
+          0.00792108399998881,
+          0.007273541999992972
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 720,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                80,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": -80
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 35,
+                "useful_ratio": 0.9428571428571428,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.006606119900000001,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "independent_tables",
+        "sha256": "ab21bc19069fd0cf91bd1c3e36fbc343897a2c29f855a859b3ef487246154555",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.013419499999997697,
+        "samples_seconds": [
+          0.014137292000000912,
+          0.013419499999997697,
+          0.01196312500000829
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 52,
+                "useful_ratio": 1.0,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.011169987185833338,
+              "regions": [],
+              "warnings": []
+            },
+            {
+              "page": 2,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 54,
+                "useful_ratio": 1.0,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.010896464225000008,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 2,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "shadow_scan",
+        "sha256": "bc3e7b0c6a9ed9ead19c9f303bccb509301dbddc6c68f62ee84448b7f467073a",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.40253558300000236,
+        "samples_seconds": [
+          0.4337726669999995,
+          0.40253558300000236,
+          0.36317945899999415
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "scan",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "image_only_text"
+              ],
+              "image_coverage": 1.0,
+              "text_coverage": 0.0,
+              "regions": [
+                {
+                  "bbox": [
+                    0.0,
+                    0.0,
+                    600.0,
+                    800.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "image_only_text"
+                  ],
+                  "evidence": {
+                    "native_characters": 0,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": 0,
+                      "f": 0
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 91,
+                    "text_components": 87,
+                    "text_rows": 7,
+                    "ink_fraction": 0.008941,
+                    "text_row_bands": [
+                      [
+                        0.055,
+                        0.07666666666666666
+                      ],
+                      [
+                        0.056666666666666664,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.10833333333333334,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.11333333333333333,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.13666666666666666,
+                        0.15333333333333332
+                      ],
+                      [
+                        0.165,
+                        0.18166666666666667
+                      ],
+                      [
+                        0.19166666666666668,
+                        0.20833333333333334
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.08444444444444445,
+                        0.056666666666666664,
+                        0.46444444444444444,
+                        0.08166666666666667
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.10833333333333334,
+                        0.34,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.18,
+                        0.11333333333333333,
+                        0.22666666666666666,
+                        0.12666666666666668
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.13666666666666666,
+                        0.28444444444444444,
+                        0.15333333333333332
+                      ],
+                      [
+                        0.08444444444444445,
+                        0.165,
+                        0.36444444444444446,
+                        0.18166666666666667
+                      ],
+                      [
+                        0.08222222222222222,
+                        0.19166666666666668,
+                        0.3933333333333333,
+                        0.20833333333333334
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.943,
+                    "text_run_aspect_score": 60.08,
+                    "width": 450,
+                    "height": 600,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "damaged_tounicode",
+        "sha256": "e805cfee9946d16349ab846b12b63f5c16a09474040e8b507250ab763d75e4c0",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.009209292000008418,
+        "samples_seconds": [
+          0.009447291000000746,
+          0.007854291999990437,
+          0.009209292000008418
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 95,
+                "useful_ratio": 0.0,
+                "replacement_ratio": 0.0,
+                "suspect": true
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "suspected_garbled_text"
+              ],
+              "image_coverage": 0.0,
+              "text_coverage": 0.02035448333916665,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      }
+    ],
+    "routing": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "holdout": {
+    "split": "holdout",
+    "config": {
+      "max_pages": 100,
+      "max_images_per_page": 40,
+      "max_chars_per_page": 100000,
+      "max_page_side": 2400,
+      "probe_long_edge": 900,
+      "max_probe_pixels": 1000000,
+      "max_seconds": 30,
+      "min_useful_ratio": 0.25,
+      "max_replacement_ratio": 0.02,
+      "min_image_area": 0.005
+    },
+    "source_sha256": {
+      "analyzer.py": "a8ac7c1095797cc72b29e51f5b3072208b9acfb2593dbf283266a3a1dd28c372",
+      "models.py": "f0dce9a33ac36b1203651a029e0cdab6211d1e7f7840fd47438004f3624e38ec",
+      "layout.py": "e075bf84a67fbd03e0f8d2618db87b198779957d861ef598d87408c3ecf743cf",
+      "text_quality.py": "1012407851f7e5a9a2cd9d4394295691bf56ecbf1b347660bf93dda8084d3ee5",
+      "config.py": "123c0b45645b4d1e8ef62947afc3c5e71ec5eac813aa88f3d50c74516aaa9888",
+      "image_probe.py": "7a9ea73634e0de558748c8387d7faff3b9ced7d352ac2ad61b1857c22006226f",
+      "classifier.py": "4881b39a8d3532c57d4138e53790d74776bc7ca8b1ace13b51351a84a3e648ef",
+      "__main__.py": "feafa3e33c8f0b7da4432ea02f994f0c39aa12aeba345141d2e720c2ab9984f0",
+      "__init__.py": "9d529edf2cbb4cbc3a657fb74975b0a65a4cf88677cc3ba75b0cd69a46b42436",
+      "ocr_router.py": "1e982587cbe5602cd1939e4557ee38c6d03734d6c6e5e2179dd6b768e68c85ee"
+    },
+    "rows": [
+      {
+        "fixture": "scan_degraded",
+        "sha256": "f383ff816b160c95adc206825daef6526df816028e3260a0dd9840712126dbf6",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.38450720800000227,
+        "samples_seconds": [
+          0.5148854999999912,
+          0.3159657920000143,
+          0.38450720800000227
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "scan",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "image_only_text"
+              ],
+              "image_coverage": 1.0,
+              "text_coverage": 0.0,
+              "regions": [
+                {
+                  "bbox": [
+                    0.0,
+                    0.0,
+                    600.0,
+                    800.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "image_only_text"
+                  ],
+                  "evidence": {
+                    "native_characters": 0,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": 0,
+                      "f": 0
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 53,
+                    "text_components": 53,
+                    "text_rows": 5,
+                    "ink_fraction": 0.006893,
+                    "text_row_bands": [
+                      [
+                        0.058333333333333334,
+                        0.08
+                      ],
+                      [
+                        0.058333333333333334,
+                        0.085
+                      ],
+                      [
+                        0.11166666666666666,
+                        0.13
+                      ],
+                      [
+                        0.115,
+                        0.13166666666666665
+                      ],
+                      [
+                        0.13833333333333334,
+                        0.15833333333333333
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.3288888888888889,
+                        0.06,
+                        0.36,
+                        0.07833333333333334
+                      ],
+                      [
+                        0.07333333333333333,
+                        0.058333333333333334,
+                        0.4,
+                        0.085
+                      ],
+                      [
+                        0.16,
+                        0.11166666666666666,
+                        0.40444444444444444,
+                        0.12833333333333333
+                      ],
+                      [
+                        0.07111111111111111,
+                        0.115,
+                        0.19777777777777777,
+                        0.13166666666666665
+                      ],
+                      [
+                        0.07333333333333333,
+                        0.13833333333333334,
+                        0.4311111111111111,
+                        0.15833333333333333
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.925,
+                    "text_run_aspect_score": 40.577,
+                    "width": 450,
+                    "height": 600,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "mixed_pages",
+        "sha256": "182ee405e93638757ae5ca343806ccdbe162eb5ee0e3dfa3fd37a63dc177078f",
+        "expected_ocr": [
+          2
+        ],
+        "predicted_ocr": [
+          2
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.4051797919999842,
+        "samples_seconds": [
+          0.42263220899999965,
+          0.3787580420000154,
+          0.4051797919999842
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 43,
+                "useful_ratio": 0.9534883720930233,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.012094702215000003,
+              "regions": [],
+              "warnings": []
+            },
+            {
+              "page": 2,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "scan",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "image_only_text"
+              ],
+              "image_coverage": 1.0,
+              "text_coverage": 0.0,
+              "regions": [
+                {
+                  "bbox": [
+                    0.0,
+                    0.0,
+                    600.0,
+                    800.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "image_only_text"
+                  ],
+                  "evidence": {
+                    "native_characters": 0,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": 0,
+                      "f": 0
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 92,
+                    "text_components": 88,
+                    "text_rows": 7,
+                    "ink_fraction": 0.0104,
+                    "text_row_bands": [
+                      [
+                        0.11666666666666667,
+                        0.135
+                      ],
+                      [
+                        0.12166666666666667,
+                        0.13833333333333334
+                      ],
+                      [
+                        0.185,
+                        0.20333333333333334
+                      ],
+                      [
+                        0.22666666666666666,
+                        0.24333333333333335
+                      ],
+                      [
+                        0.2683333333333333,
+                        0.285
+                      ],
+                      [
+                        0.3333333333333333,
+                        0.3516666666666667
+                      ],
+                      [
+                        0.915,
+                        0.9283333333333333
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.10888888888888888,
+                        0.11666666666666667,
+                        0.25333333333333335,
+                        0.135
+                      ],
+                      [
+                        0.14222222222222222,
+                        0.12166666666666667,
+                        0.2088888888888889,
+                        0.13833333333333334
+                      ],
+                      [
+                        0.25555555555555554,
+                        0.12166666666666667,
+                        0.3422222222222222,
+                        0.13833333333333334
+                      ],
+                      [
+                        0.10666666666666667,
+                        0.185,
+                        0.37555555555555553,
+                        0.20333333333333334
+                      ],
+                      [
+                        0.10666666666666667,
+                        0.22666666666666666,
+                        0.42444444444444446,
+                        0.24333333333333335
+                      ],
+                      [
+                        0.10666666666666667,
+                        0.2683333333333333,
+                        0.4822222222222222,
+                        0.285
+                      ],
+                      [
+                        0.10666666666666667,
+                        0.3333333333333333,
+                        0.3711111111111111,
+                        0.3516666666666667
+                      ],
+                      [
+                        0.6333333333333333,
+                        0.915,
+                        0.7488888888888889,
+                        0.9283333333333333
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.977,
+                    "text_run_aspect_score": 72.327,
+                    "width": 450,
+                    "height": 600,
+                    "probe_rotation": 0
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 2,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "blank",
+        "sha256": "45eb54913814494b4dd7089e423f092f1c8e0b114033798de2f9fcbe9e3abc49",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.0014620420000142076,
+        "samples_seconds": [
+          0.0014951250000194705,
+          0.001457167000012305,
+          0.0014620420000142076
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "blank",
+              "quality": {
+                "characters": 0,
+                "useful_ratio": 0,
+                "replacement_ratio": 0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.0,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "continuation",
+        "sha256": "41daae7ff32f07313ec236347af62d85753b0c22c7ba65a8e78bd3bb9decb4f1",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.013992666999996572,
+        "samples_seconds": [
+          0.013992666999996572,
+          0.012676083000002336,
+          0.014974333000026263
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 62,
+                "useful_ratio": 0.9516129032258065,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.012003576884166674,
+              "regions": [],
+              "warnings": []
+            },
+            {
+              "page": 2,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 86,
+                "useful_ratio": 0.9651162790697675,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.015899861839166682,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 2,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "rotated_text",
+        "sha256": "0fd9a1057a39c6eef9a4bd1bb9714a8e02cbf5a736d3c8c7ed4af61212754f5d",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.006755875000010292,
+        "samples_seconds": [
+          0.006755875000010292,
+          0.007545083999985991,
+          0.0064446669999824735
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 20,
+                "useful_ratio": 1.0,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.005652923671875004,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "headings_list",
+        "sha256": "58c3b4f38cc907ea123e45df8321d16e2d28eda73221ec63ae9f5f294a43ee56",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.008037000000001626,
+        "samples_seconds": [
+          0.007611124999982621,
+          0.011089749999996457,
+          0.008037000000001626
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 67,
+                "useful_ratio": 0.9104477611940298,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.015360148376875004,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "merged_multiline",
+        "sha256": "299a3622a933225d11fba615d974ba9fb6bf1dbcd52f131f40a1453e5546ae0f",
+        "expected_ocr": [],
+        "predicted_ocr": [],
+        "routing": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.012276165999992372,
+        "samples_seconds": [
+          0.012276165999992372,
+          0.012005167000012307,
+          0.017210082999980614
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "text",
+              "quality": {
+                "characters": 99,
+                "useful_ratio": 0.9797979797979798,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": false,
+              "reasons": [],
+              "image_coverage": 0.0,
+              "text_coverage": 0.01699373003916669,
+              "regions": [],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      },
+      {
+        "fixture": "stamp_overlap",
+        "sha256": "0b4a616cffb1fa797964d270a633e2e642351191de38a876d6fec9b517eb5d39",
+        "expected_ocr": [
+          1
+        ],
+        "predicted_ocr": [
+          1
+        ],
+        "routing": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "seconds_p50": 0.14518533300000058,
+        "samples_seconds": [
+          0.15870262499998944,
+          0.14518533300000058,
+          0.1436962509999944
+        ],
+        "analysis": {
+          "pages": [
+            {
+              "page": 1,
+              "width": 600,
+              "height": 800,
+              "rotation": 0,
+              "visible_box": [
+                0,
+                0,
+                600,
+                800
+              ],
+              "source_to_visible": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "d": 1,
+                "e": 0,
+                "f": 0
+              },
+              "kind": "mixed",
+              "quality": {
+                "characters": 76,
+                "useful_ratio": 0.9342105263157895,
+                "replacement_ratio": 0.0,
+                "suspect": false
+              },
+              "needs_ocr": true,
+              "reasons": [
+                "uncovered_text_image"
+              ],
+              "image_coverage": 0.07875,
+              "text_coverage": 0.017516125957499993,
+              "regions": [
+                {
+                  "bbox": [
+                    220.0,
+                    100.0,
+                    490.0,
+                    240.0
+                  ],
+                  "kind": "text_image",
+                  "source": "image",
+                  "order": 0,
+                  "needs_ocr": true,
+                  "reasons": [
+                    "uncovered_text_image"
+                  ],
+                  "evidence": {
+                    "native_characters": 15,
+                    "visible_to_crop_pixels": {
+                      "a": 1.125,
+                      "b": 0,
+                      "c": 0,
+                      "d": 1.125,
+                      "e": -247,
+                      "f": -112
+                    },
+                    "text_like": true,
+                    "uncertain": false,
+                    "components": 30,
+                    "text_components": 26,
+                    "text_rows": 3,
+                    "ink_fraction": 0.07485,
+                    "text_row_bands": [
+                      [
+                        0.13924050632911392,
+                        0.22151898734177214
+                      ],
+                      [
+                        0.4050632911392405,
+                        0.47468354430379744
+                      ],
+                      [
+                        0.44936708860759494,
+                        0.5506329113924051
+                      ]
+                    ],
+                    "text_runs": [
+                      [
+                        0.0,
+                        0.13924050632911392,
+                        0.11147540983606558,
+                        0.22151898734177214
+                      ],
+                      [
+                        0.04918032786885246,
+                        0.4050632911392405,
+                        0.15737704918032788,
+                        0.47468354430379744
+                      ],
+                      [
+                        0.16065573770491803,
+                        0.44936708860759494,
+                        0.7508196721311475,
+                        0.5506329113924051
+                      ],
+                      [
+                        0.2459016393442623,
+                        0.44936708860759494,
+                        0.7475409836065574,
+                        0.5443037974683544
+                      ]
+                    ],
+                    "text_run_component_fraction": 0.769,
+                    "text_run_aspect_score": 16.865,
+                    "width": 305,
+                    "height": 158,
+                    "probe_rotation": 0,
+                    "text_run_rotations": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "chromatic_run_indices": [
+                      3
+                    ],
+                    "uncovered_runs": 2
+                  }
+                }
+              ],
+              "warnings": []
+            }
+          ],
+          "total_pages": 1,
+          "schema_version": 1
+        }
+      }
+    ],
+    "routing": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0
+    }
+  }
+}

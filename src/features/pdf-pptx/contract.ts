@@ -4,9 +4,15 @@ export type PptxLayout = keyof typeof PPTX_LAYOUTS;
 export function isPptxLayout(value: string): value is PptxLayout {
   return Object.hasOwn(PPTX_LAYOUTS, value);
 }
+export type PptxProcessingVersion = 'smart-v1';
 export type PptxStatus = {
   state: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
   expiresAt: number;
   slides?: number;
+  editableSlides?: number;
+  fallbackPages?: number;
+  fallbackRegions?: number;
+  editableTables?: number;
+  editableShapes?: number;
   error?: string;
 };

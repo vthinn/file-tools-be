@@ -1,11 +1,12 @@
+import type { PdfResourcePolicy } from '../job-runtime/pdf-resources';
 import { resolve } from 'node:path';
 import { createJobQueue } from '../job-runtime/queue';
-import type { PptxLayout } from './contract';
+import type { PptxLayout, PptxProcessingVersion } from './contract';
 
 export const PPTX_DIR = resolve(process.env.PPTX_JOB_DIR ?? '.pptx-jobs');
 export const PPTX_QUEUE = 'pdf-to-pptx';
-export type PptxData = { layout: PptxLayout; session: string; expiresAt: number };
-export type PptxResult = { attempt: string; slides: number };
+export type PptxData = { resourcePolicy?: PdfResourcePolicy; layout: PptxLayout; session: string; expiresAt: number; processingVersion?: PptxProcessingVersion };
+export type PptxResult = { attempt: string; slides: number; editableSlides?: number; fallbackPages?: number; fallbackRegions?: number; editableTables?: number; editableShapes?: number };
 let queue: ReturnType<typeof createJobQueue<PptxData, PptxResult>> | undefined;
 export const pptxQueue = () => queue ??= createJobQueue<PptxData, PptxResult>(PPTX_QUEUE);
 

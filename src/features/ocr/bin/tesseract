@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Transparent Tesseract launcher for OCRmyPDF, with stable requested languages."""
+import os
+from pathlib import Path
+import sys
+
+executable = os.environ.get('MEDIAKIT_TESSERACT_EXECUTABLE', '')
+language = os.environ.get('MEDIAKIT_OCR_LANGUAGE', '')
+if not executable or not os.path.isabs(executable) or Path(executable).resolve() == Path(__file__).resolve():
+    raise SystemExit('Invalid OCR executable')
+arguments = sys.argv[1:]
+for position, argument in enumerate(arguments[:-1]):
+    if argument == '-l':
+        supplied = arguments[position+1]
+        if supplied == 'osd':
+            continue  # Orientation/script detection is not a recognition language.
+        if language not in ('vie', 'vie+eng') or set(supplied.split('+')) != set(language.split('+')):
+            raise SystemExit('Invalid OCR language forwarding')
+        arguments[position+1] = language
+os.execv(executable, [executable, *arguments])

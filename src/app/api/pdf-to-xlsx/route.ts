@@ -1,13 +1,15 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { newResourcePolicy } from '../../../features/job-runtime/pdf-resources';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { json, unavailable } from '../../../features/job-runtime/http';
 import { jobId, jobState } from '../../../features/job-runtime/queue';
 import { quotaResponse, releaseUpload, reserveUpload, uploadSignal } from '../../../features/job-runtime/quota';
 import { ownsJob, verifiedSession } from '../../../features/job-runtime/session';
 import { publishUpload } from '../../../features/job-runtime/storage';
-import { readUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
+import { readStagedUpload, UploadTooLarge } from '../../../features/job-runtime/upload';
 import { MAX_XLSX_SOURCE_BYTES } from '../../../features/pdf-xlsx/contract';
 import type { XlsxStatus } from '../../../features/pdf-xlsx/contract';
+import { xlsxVersion } from '../../../features/pdf-xlsx/processing';
 import { SCAN_XLSX_DIR, scanXlsxEnabled, scanXlsxQueue, XLSX_DIR, xlsxQueue } from '../../../features/pdf-xlsx/jobs';
 
 export const runtime = 'nodejs';
@@ -24,8 +26,10 @@ export async function POST(request: Request) {
     return json({ error: 'Nhập một trang hoặc khoảng trang, ví dụ 2-5.' }, 400);
   }
   if (!id || !request.body) return json({ error: 'Tệp PDF không hợp lệ.' }, 400);
-  if (Number(request.headers.get('content-length')) > MAX_XLSX_SOURCE_BYTES) {
-    return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
+  const resourcePolicy = newResourcePolicy(scan ? 'scanXlsx' : 'xlsx');
+  const maxBytes = resourcePolicy?.maxBytes ?? MAX_XLSX_SOURCE_BYTES;
+  if (Number(request.headers.get('content-length')) > maxBytes) {
+    return json({ error: `PDF vượt quá ${maxBytes / 1_000_000} MB.`, errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: maxBytes / 1_000_000 } }, 413);
   }
 
   let reserved = false;
@@ -45,21 +49,23 @@ export async function POST(request: Request) {
     const quota = await reserveUpload(session, member);
     if (quota !== 0) return quotaResponse(quota);
     reserved = true;
-    const input = await readUpload(request.body, uploadSignal(request), MAX_XLSX_SOURCE_BYTES);
-    if (!input.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-      return json({ error: 'Tệp không có định dạng PDF hợp lệ.', errorCode: 'INVALID_PDF' }, 422);
-    }
     const dir = join(scan ? SCAN_XLSX_DIR : XLSX_DIR, id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     stage = await mkdtemp(join(dir, 'upload-'));
     const path = join(stage, 'source');
-    await writeFile(path, input, { flag: 'wx', mode: 0o600 });
+    const input = await readStagedUpload(request.body, uploadSignal(request), maxBytes, path, !!resourcePolicy);
+    if (!input.signature.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return json({ error: 'Tệp không có định dạng PDF hợp lệ.', errorCode: 'INVALID_PDF' }, 422);
+    }
     const expiresAt = Math.floor(await publishUpload(path, join(dir, 'source')));
     reserved = false;
-    await queue.add('convert', { range, expiresAt, session, ...(scan ? { language } : {}) }, { jobId: id, attempts: 1 });
+    const processingVersion = xlsxVersion(process.env.XLSX_SMART_ENABLED, scan, process.env.XLSX_STRUCTURE_ENABLED, process.env.XLSX_DATA_ENABLED);
+    await queue.add('convert', { range, expiresAt, session, ...(resourcePolicy ? { resourcePolicy } : {}), ...(scan ? { language } : {}),
+      ...(processingVersion ? { processingVersion } : {}),
+    }, { jobId: id, attempts: 1 });
     return json({ expiresAt }, 202);
   } catch (error) {
-    if (error instanceof UploadTooLarge) return json({ error: 'PDF vượt quá 30 MB.', errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: 30 } }, 413);
+    if (error instanceof UploadTooLarge) return json({ error: `PDF vượt quá ${maxBytes / 1_000_000} MB.`, errorCode: 'FILE_TOO_LARGE', errorParams: { limitMB: maxBytes / 1_000_000 } }, 413);
     return unavailable();
   } finally {
     if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
@@ -83,6 +89,12 @@ export async function GET(request: Request) {
       status.tables = job.returnvalue.tables;
       status.skipped = job.returnvalue.skipped;
       status.review = job.returnvalue.review;
+      status.borderlessTables = job.returnvalue.borderlessTables;
+      status.mergedCells = job.returnvalue.mergedCells;
+      status.multilineCells = job.returnvalue.multilineCells;
+      status.joinedTables = job.returnvalue.joinedTables;
+      status.repeatedHeaders = job.returnvalue.repeatedHeaders;
+      status.typedCells = job.returnvalue.typedCells;
     }
     return json(status);
   } catch { return unavailable(); }

@@ -21,7 +21,7 @@ paths:
           description: Cấu hình công cụ
           content:
             application/json:
-              schema: { type: object, required: [pdfStrongCompression, scanXlsx, editablePptx], properties: { pdfStrongCompression: { type: boolean }, scanXlsx: { type: boolean }, editablePptx: { type: boolean } } }
+              schema: { type: object, required: [pdfStrongCompression, scanXlsx, editablePptx], properties: { pdfStrongCompression: { type: boolean }, scanXlsx: { type: boolean }, editablePptx: { type: boolean }, pdfResources: { $ref: '#/components/schemas/PdfResourceCapabilities' } } }
   /api/session:
     get:
       summary: Kiểm tra cookie phiên hiện có
@@ -280,6 +280,31 @@ paths:
   /api/pdf/result: *download
 components:
   schemas:
+    PdfResourceLimit:
+      type: object
+      required: [maxBytes, maxPages, maxCells, timeoutMs]
+      description: Lower-only public ceilings; a job can still be rejected by its pixel, RAM, disk or deadline budget.
+      properties:
+        maxBytes: { type: integer, minimum: 1, maximum: 30000000 }
+        maxPages: { type: integer, minimum: 1, maximum: 30 }
+        maxCells: { type: integer, minimum: 1, maximum: 40000 }
+        timeoutMs: { type: integer, minimum: 1, maximum: 240000 }
+    PdfResourceCapabilities:
+      type: object
+      description: Optional; absent when PDF_RESOURCE_LIMITS_ENABLED is off. New jobs save the policy at acceptance, independently of processingVersion.
+      required: [version, limits]
+      properties:
+        version: { enum: [resource-v1] }
+        limits:
+          type: object
+          required: [ocr, docx, xlsx, scanXlsx, pptxImage, pptxEditable]
+          properties:
+            ocr: { $ref: '#/components/schemas/PdfResourceLimit' }
+            docx: { $ref: '#/components/schemas/PdfResourceLimit' }
+            xlsx: { $ref: '#/components/schemas/PdfResourceLimit' }
+            scanXlsx: { $ref: '#/components/schemas/PdfResourceLimit' }
+            pptxImage: { $ref: '#/components/schemas/PdfResourceLimit' }
+            pptxEditable: { $ref: '#/components/schemas/PdfResourceLimit' }
     ApiError:
       type: object
       required: [error]

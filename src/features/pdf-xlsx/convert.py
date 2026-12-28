@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 import json
 import sys
 
@@ -56,6 +57,7 @@ def convert(source, target, page_range):
     tables = skipped = cells = characters = 0
     with pdfplumber.open(source, unicode_norm="NFC") as pdf:
         for number in select_pages(page_range, len(pdf.pages)):
+            resource_checkpoint(page=number)
             page = pdf.pages[number - 1]
             try:
                 candidates = sorted(page.find_tables({
@@ -73,6 +75,7 @@ def convert(source, target, page_range):
                         skipped += 1
                         continue
                     size = len(grid) * len(grid[0].cells)
+                    resource_checkpoint(cells=size)
                     if tables >= MAX_TABLES or cells + size > MAX_CELLS:
                         raise ValueError("Quá nhiều bảng hoặc ô. Hãy chọn phạm vi trang nhỏ hơn.")
                     rows = candidate.extract()
@@ -95,13 +98,22 @@ def convert(source, target, page_range):
 
     if not tables:
         raise ValueError("Không tìm thấy bảng có đường kẻ và lớp chữ trong phạm vi đã chọn. Bảng scan, không viền hoặc có ô gộp chưa được hỗ trợ.")
+    resource_checkpoint()
     book.save(target)
+    resource_checkpoint()
     return {"tables": tables, "skipped": skipped}
 
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(convert(*sys.argv[1:])))
+        if len(sys.argv) == 5 and sys.argv[4] == 'data-v1':
+            from data import convert_native
+            print(json.dumps(convert_native(*sys.argv[1:4])))
+        elif len(sys.argv) == 5 and sys.argv[4] in ('smart-v1', 'structured-v1'):
+            from smart import convert_smart
+            print(json.dumps(convert_smart(*sys.argv[1:4], structured=sys.argv[4] == 'structured-v1')))
+        else:
+            print(json.dumps(convert(*sys.argv[1:])))
     except ValueError as error:
         print(json.dumps({"error": str(error)}))
     except (PDFPasswordIncorrect, PDFSyntaxError):

@@ -1,0 +1,24 @@
+{
+  "scope": "G3 local synthetic verification",
+  "g3_tests": 18,
+  "g2_tests": 13,
+  "g1_tests": 26,
+  "g0_tests": 17,
+  "node_version_tests": 5,
+  "browser_tests": 1,
+  "api_lifecycle": "passed",
+  "sidecar_http": "blocked",
+  "source_sha256": {
+    "src/features/ocr/region_pipeline.py": "4845ead532b5f087701fb9b99a0ee818e906aa7e9f0a185753be098541ab5790",
+    "src/features/ocr/page_pipeline.py": "de3080b513f800e5e2d5665a9bb882a0ed0edc070abfa632fe99d577e52fa225",
+    "src/features/ocr/recognize.py": "3774173bd2d4df86aea72df62d2fdd747f868b4f8941dd96b0f98c539e6c0e9f",
+    "src/features/pdf_analysis/image_probe.py": "41c87ee271ca0b5aaeb4042ccedd64ebfcff4b8e13984086369af4cb20692077"
+  },
+  "pixel_comparison": "runtime 72dpi plus independent108dpi",
+  "limitations": [
+    "synthetic only",
+    "no VPS SLA",
+    "uncertain regions preserve source"
+  ],
+  "worker_image": "sha256:877b41c5983309144351c9e5d916a71b3086d02192612743cdb097c48027b560"
+}

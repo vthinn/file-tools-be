@@ -1,3 +1,4 @@
+from pdf_resource_budget import checkpoint as resource_checkpoint
 """Rebuild simple text-native PDF pages as PowerPoint objects."""
 
 from contextlib import closing
@@ -96,6 +97,7 @@ def table_geometry(table):
 
 def add_table(slide, table, box, scale, chars):
     grid, xs, ys = table_geometry(table)
+    resource_checkpoint(cells=len(grid)*len(grid[0]))
     rows = table.extract()
     result = slide.shapes.add_table(len(grid), len(grid[0]), *box(table.bbox)).table
     result.first_row = result.last_row = result.horz_banding = result.vert_banding = False
@@ -126,6 +128,7 @@ def add_images(slide, page, page_height, box, budget):
         pixel_width, pixel_height = item.get_px_size()
         if pixel_width * pixel_height > 16_000_000:
             raise ValueError("Một ảnh nhúng vượt 16 MP trong chế độ chỉnh sửa.")
+        resource_checkpoint(pixels=pixel_width*pixel_height)
         with closing(item.get_bitmap(render=True)) as bitmap, io.BytesIO() as data:
             with bitmap.to_pil() as image:
                 image.save(data, format="PNG")
@@ -147,6 +150,7 @@ def convert(source, target, layout):
         if not 1 <= count <= 15:
             raise ValueError("Chọn PDF từ 1 đến 15 trang cho chế độ chỉnh sửa.")
         for index, page in enumerate(parsed.pages, 1):
+            resource_checkpoint(page=index)
             if page.rotation or page.cropbox != page.mediabox or any(abs(n) > .1 for n in page.mediabox[:2]):
                 raise ValueError(f"Trang {index} có góc xoay hoặc vùng cắt đặc biệt. Hãy chọn chế độ giữ bố cục bằng ảnh.")
             if not 1 <= page.width <= 2400 or not 1 <= page.height <= 2400:
@@ -192,13 +196,19 @@ def convert(source, target, layout):
             for table in tables:
                 add_table(slide, table, box, scale, chars)
             page.close()
+    resource_checkpoint()
     deck.save(target)
+    resource_checkpoint()
     return count
 
 
 if __name__ == "__main__":
     try:
-        print(json.dumps({"slides": convert(*sys.argv[1:])}))
+        if len(sys.argv) == 5 and sys.argv[4] == 'smart-v1':
+            from smart import convert_smart
+            print(json.dumps(convert_smart(*sys.argv[1:4])))
+        else:
+            print(json.dumps({"slides": convert(*sys.argv[1:])}))
     except ValueError as error:
         print(json.dumps({"error": str(error)}))
     except (PDFPasswordIncorrect, PDFSyntaxError, pdfium.PdfiumError):
